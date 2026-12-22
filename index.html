@@ -1,0 +1,1163 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BoardFall - A Dama Roguelike</title>
+<style>
+  :root{ --light:#f0d9b5; --dark:#b58863; --gold:#f1c40f; }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    font-family:'Segoe UI',system-ui,sans-serif;
+    background:linear-gradient(160deg,#2b1d0e,#4a3218);
+    min-height:100vh; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:14px; padding:16px; color:#f5e9d3;
+  }
+  h1{font-size:1.5rem; letter-spacing:2px; text-shadow:0 2px 4px #000;}
+  .subtitle{font-size:.8rem; letter-spacing:3px; text-transform:uppercase; color:#d4af37; opacity:.85; margin-top:-4px;}
+  #status{
+    background:#00000055; padding:8px 18px; border-radius:20px; font-size:1rem;
+    border:1px solid #ffffff22; min-height:38px; display:flex; align-items:center; gap:8px;
+  }
+  .dot{width:14px;height:14px;border-radius:50%;display:inline-block;border:2px solid #fff5;}
+  /* --- scena 3D --- */
+  #stage{perspective:1100px; perspective-origin:50% 20%; margin-bottom:34px;}
+  #frame{
+    position:relative; border:10px solid #3a2712; border-radius:10px;
+    box-shadow:0 22px 45px #000b, inset 0 0 30px #0006;
+    transition:transform .6s ease;
+  }
+  body.td #frame{transform:rotateX(26deg);}
+  #board{
+    display:grid; grid-template-columns:repeat(10,minmax(0,1fr));
+    width:min(92vw,620px); height:min(92vw,620px);
+    border-radius:4px; overflow:hidden; position:relative;
+  }
+  /* flash del bordo quando qualcuno mangia */
+  #flash{position:absolute; inset:-10px; border-radius:14px; pointer-events:none; opacity:0;}
+  #flash.red{animation:flashRed 1s ease-out;}
+  #flash.dark{animation:flashDark 1s ease-out;}
+  @keyframes flashRed{
+    0%{opacity:0;}
+    20%{opacity:1; box-shadow:0 0 34px 10px #e74c3ccc, inset 0 0 26px #e74c3c99;}
+    100%{opacity:0; box-shadow:0 0 34px 10px #e74c3c00, inset 0 0 26px #e74c3c00;}
+  }
+  @keyframes flashDark{
+    0%{opacity:0;}
+    20%{opacity:1; box-shadow:0 0 34px 10px #5dade2cc, inset 0 0 26px #5dade299;}
+    100%{opacity:0; box-shadow:0 0 34px 10px #5dade200, inset 0 0 26px #5dade200;}
+  }
+  /* --- proiezione di luce alla cattura --- */
+  #cast{position:absolute; inset:0; pointer-events:none; opacity:0; border-radius:4px; mix-blend-mode:screen;}
+  #cast.red{animation:castPulse 1.3s ease-out; background:radial-gradient(ellipse at 50% 118%, #ff6b57d9, #e74c3c00 62%);}
+  #cast.dark{animation:castPulse 1.3s ease-out; background:radial-gradient(ellipse at 50% -18%, #7ec3f0d9, #5dade200 62%);}
+  @keyframes castPulse{0%{opacity:0;}20%{opacity:.9;}100%{opacity:0;}}
+  /* --- riflesso colorato delle pedine (50% del colore della luce) --- */
+  .piece::before{content:''; position:absolute; inset:0; border-radius:50%; opacity:0; pointer-events:none;}
+  #board.litRed .piece::before{background:#e74c3c; animation:tintPulse 1.3s ease;}
+  #board.litDark .piece::before{background:#5dade2; animation:tintPulse 1.3s ease;}
+  @keyframes tintPulse{0%{opacity:0;}25%{opacity:.5;}100%{opacity:0;}}
+  .sq{position:relative; display:flex; align-items:center; justify-content:center; min-width:0; min-height:0;}
+  .sq.light{background:var(--light);}
+  .sq.dark{background:var(--dark);}
+  .sq.hl-move::after, .sq.hl-cap::after{ content:''; position:absolute; inset:0; pointer-events:none; }
+  .sq.hl-move::after{box-shadow:inset 0 0 0 4px var(--gold);}
+  .sq.hl-cap::after{box-shadow:inset 0 0 0 4px #e74c3c;}
+  .sq.sel{box-shadow:inset 0 0 0 4px #2ecc71;}
+  .sq.last::before{content:''; position:absolute; inset:0; background:#f1c40f26; pointer-events:none;}
+  .sq.hint::before{content:''; position:absolute; inset:0; background:#2ecc7155; pointer-events:none; animation:hintPulse 1.4s ease;}
+  @keyframes hintPulse{0%,100%{opacity:.2;}50%{opacity:1;}}
+  /* --- pedine tridimensionali --- */
+  .piece{
+    width:78%; height:78%; border-radius:50%; cursor:pointer; position:relative;
+    display:flex; align-items:center; justify-content:center;
+    font-size:clamp(14px,3vw,24px); user-select:none;
+    transition:transform .12s, filter .3s;
+    box-shadow:
+      0 2px 0 #00000035,        /* bordo sottile */
+      0 7px 0 -1px #00000040,   /* spessore del disco */
+      0 13px 16px #0009,        /* ombra proiettata */
+      inset 0 -6px 10px #00000055,
+      inset 0 5px 8px #ffffff30;
+  }
+  .piece:hover{transform:scale(1.07) translateY(-2px);}
+  .piece.w{background:
+    radial-gradient(circle at 32% 26%, #ffffffc0 0%, #ffffff00 30%),
+    radial-gradient(circle at 35% 30%, #e57368, #c0392b 60%, #7b241c);}
+  .piece.b{background:
+    radial-gradient(circle at 32% 26%, #ffffff95 0%, #ffffff00 30%),
+    radial-gradient(circle at 35% 30%, #5d7b99, #2c3e50 60%, #17202a);}
+  .piece.king::after{
+    content:'♛'; position:absolute; inset:0;
+    display:flex; align-items:center; justify-content:center;
+    color:var(--gold); text-shadow:0 1px 2px #000;
+    font-size:.85em; line-height:1; white-space:nowrap; pointer-events:none;
+  }
+  body.td .piece{box-shadow:
+    0 3px 0 #00000035,
+    0 10px 0 -1px #00000040,
+    0 20px 22px #000b,
+    inset 0 -6px 10px #00000055,
+    inset 0 5px 8px #ffffff30;}
+  /* --- pannello comandi a destra --- */
+  #controls{
+    position:fixed; right:14px; top:50%; transform:translateY(-50%);
+    width:236px; display:flex; flex-direction:column; gap:10px;
+    background:#00000070; border:1px solid #ffffff26; border-radius:12px;
+    backdrop-filter:blur(4px); padding:14px; z-index:5; box-shadow:0 8px 24px #0008;
+  }
+  #controls .ctlLabel{font-size:.9rem; color:var(--gold); margin-bottom:-4px;}
+  #controls button, #controls select{width:100%; text-align:center;}
+  @media (max-width:1020px){
+    #controls{
+      position:static; transform:none; width:auto;
+      flex-direction:row; flex-wrap:wrap; justify-content:center;
+      background:transparent; border:none; box-shadow:none; padding:0;
+    }
+    #controls button, #controls select{width:auto;}
+  }
+  button, select{
+    background:#6d4c1e; color:#f5e9d3; border:1px solid #a07830;
+    padding:8px 16px; border-radius:8px; font-size:.95rem; cursor:pointer;
+  }
+  button:hover{background:#8a6224;}
+  /* --- popup contestuale sopra le pedine (🪤 trappola del Cacciatore, rotazione ⚜️ Paladino) --- */
+  .piecePop{position:absolute; z-index:8; display:flex; gap:6px; transform:translate(-50%,-112%); animation:popIn .18s ease;}
+  .piecePop.below{transform:translate(-50%,14%);}
+  @keyframes popIn{from{opacity:0;}to{opacity:1;}}
+  .popBtn{background:linear-gradient(180deg,#3d2b12,#241a09); color:#ffd97a; border:1px solid var(--gold);
+    border-radius:8px; padding:5px 10px; font-size:.78rem; font-weight:700; cursor:pointer; white-space:nowrap;
+    box-shadow:0 4px 12px #000c;}
+  .popBtn:hover{background:#5a3f18; filter:brightness(1.25);}
+  /* --- legenda dei riquadri bonus al hover su "Riquadri bonus" --- */
+  .bonusWrap{position:relative;}
+  .bonusPanel{display:none; position:absolute; top:calc(100% + 8px); right:0; width:min(320px,86vw); z-index:60;
+    background:#101a24f5; border:1px solid var(--gold); border-radius:10px; padding:10px 12px;
+    box-shadow:0 10px 28px #000c; text-align:left;}
+  .bonusWrap:hover .bonusPanel{display:block;}
+  .bpTitle{color:var(--gold); font-weight:700; margin-bottom:7px;}
+  .bpRow{font-size:.8rem; line-height:1.4; color:#e8e2d4; margin-bottom:6px;}
+  .bpRow b{color:#ffd97a;}
+  /* --- HUD della vita: 15 rettangolini per lato (o HP del Colosso) --- */
+  #hud{display:flex; gap:30px; justify-content:center; flex-wrap:wrap;}
+  .hp{display:flex; flex-direction:column; align-items:center; gap:6px; font-size:.88rem;}
+  .pips{display:flex; gap:4px; flex-wrap:wrap; justify-content:center; max-width:94vw;}
+  .pip{width:15px; height:27px; border-radius:4px;
+    box-shadow:inset 0 2px 3px #ffffff55, inset 0 -3px 4px #00000066, 0 2px 5px #0009;}
+  .pip.red{background:linear-gradient(180deg,#ff8a7a,#c0392b);}
+  .pip.blk{background:linear-gradient(180deg,#5dade2,#2c3e50);}
+  .pip.boss{width:19px; background:linear-gradient(180deg,#5dade2,#17202a); box-shadow:inset 0 2px 3px #ffffff45, inset 0 -3px 4px #00000088, 0 2px 6px #000b;}
+  /* ✨ pip dorati: la vita extra dei riquadri rinascita (non viene più troncata a 15) */
+  .pip.bonus{background:linear-gradient(180deg,#ffe08a,#b8860b); box-shadow:inset 0 2px 3px #ffffff77, inset 0 -3px 4px #00000066, 0 0 9px #f1c40f88;}
+  .pip.lost{background:#00000045; box-shadow:inset 0 0 6px #000a; opacity:.45;}
+  .pip.fall{animation:pipFall .9s ease-in forwards;}
+  @keyframes pipFall{
+    0%{transform:none; opacity:1;}
+    100%{transform:translateY(150px) rotate(85deg) scale(.6); opacity:0;}
+  }
+  .hp.hurt{animation:hurtShake .45s ease;}
+  @keyframes hurtShake{0%,100%{transform:none;}25%{transform:translateX(-5px);}75%{transform:translateX(5px);}}
+  /* --- Il Colosso: pedina gigante 2×2 --- */
+  .bossPiece{
+    position:absolute; z-index:4; border-radius:18%; pointer-events:none;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4%;
+    background:
+      radial-gradient(circle at 32% 26%, #ffffff95 0%, #ffffff00 30%),
+      radial-gradient(circle at 38% 32%, #5d7b99, #2c3e50 60%, #17202a);
+    box-shadow:
+      0 4px 0 #00000055,
+      0 14px 0 -2px #00000066,
+      0 26px 30px #000c,
+      inset 0 -12px 18px #00000099,
+      inset 0 10px 14px #ffffff26;
+    transition:left .45s ease, top .45s ease;
+  }
+  /* illuminazione al danno: stesso velo delle pedine (tintPulse al 50%) */
+  .bossPiece::before{content:''; position:absolute; inset:0; border-radius:inherit; background:#e74c3c; opacity:0; pointer-events:none;}
+  .bossPiece.hit::before{animation:tintPulse 1.3s ease;}
+  .bossPiece>span{position:relative; z-index:1;}
+  .bossPiece .bcrown{font-size:clamp(18px,3.6vw,32px); line-height:1; filter:drop-shadow(0 2px 3px #000);}
+  .bossPiece .bhpTxt{font-size:clamp(.6rem,1.4vw,.8rem); color:var(--gold); text-shadow:0 1px 2px #000; font-weight:700;}
+  body.td .bossPiece{box-shadow:
+    0 6px 0 #00000055,
+    0 20px 0 -2px #00000066,
+    0 38px 40px #000d,
+    inset 0 -12px 18px #00000099,
+    inset 0 10px 14px #ffffff26;}
+  /* telegrafo dell'attacco del Colosso */
+  .sq.boss-warn::after{
+    content:''; position:absolute; inset:0; pointer-events:none;
+    box-shadow:inset 0 0 0 4px #e74c3c, inset 0 0 18px #e74c3c99;
+    background:#e74c3c22; animation:bossWarn .65s ease-in-out infinite;
+  }
+  @keyframes bossWarn{0%,100%{opacity:.3;}50%{opacity:1;}}
+  /* --- riquadri verdi bonus --- */
+  .sq.green{background:#2ecc7133 !important; box-shadow:inset 0 0 0 2px #2ecc7199, inset 0 0 14px #2ecc7155;}
+  .gbadge{position:absolute; top:2px; right:3px; font-size:.8rem; z-index:3; pointer-events:none; filter:drop-shadow(0 1px 2px #000a);}
+  /* 🪤 trappole visibili: badge in basso a sinistra +alone ambrato sulla casella */
+  .tbadge{top:auto; bottom:2px; right:auto; left:3px; font-size:.7rem;}
+  .sq.trapped{box-shadow:inset 0 0 0 2px #e67e2255, inset 0 0 14px #e67e2233;}
+  .piece.shielded{filter:drop-shadow(0 0 7px #2ecc71);}
+  /* --- riquadri speciali: cacciatore (marrone) e paladino (argento) --- */
+  .sq.brownsp{background:#8b5a2b59 !important; box-shadow:inset 0 0 0 2px #c89b5a99, inset 0 0 14px #8b5a2b77;}
+  .sq.silversp{background:#d5dbdb3d !important; box-shadow:inset 0 0 0 2px #ecf0f199, inset 0 0 14px #ffffff55;}
+  .hbadge{position:absolute; top:2px; left:3px; font-size:.75rem; z-index:3; pointer-events:none; filter:drop-shadow(0 1px 2px #000a);}
+  .sbadge{position:absolute; bottom:2px; font-size:.75rem; z-index:3; pointer-events:none; filter:drop-shadow(0 1px 2px #000a);}
+  .piece.pal{transform:scale(1.15); outline:3px solid #f1c40fcc; outline-offset:-2px;}
+  .piece.pal:hover{transform:scale(1.22) translateY(-2px);}
+  .piece.frozen{filter:grayscale(.75) brightness(.85) drop-shadow(0 0 6px #e67e22);}
+  .sq.trap-target::after{content:''; position:absolute; inset:0; box-shadow:inset 0 0 0 4px #e67e22; animation:hintPulse 1.2s ease infinite; pointer-events:none;}
+  /* --- chat delle mangiate --- */
+  #chat{
+    position:fixed; left:14px; top:50%; transform:translateY(-50%);
+    width:236px; max-height:62vh; display:flex; flex-direction:column;
+    background:#00000070; border:1px solid #ffffff26; border-radius:12px;
+    backdrop-filter:blur(4px); z-index:5; box-shadow:0 8px 24px #0008;
+  }
+  #chatTitle{padding:10px 12px; font-size:.9rem; border-bottom:1px solid #ffffff1a; color:var(--gold);}
+  #chatLog{padding:8px; overflow-y:auto; display:flex; flex-direction:column; gap:6px;}
+  .chatMsg{
+    background:#ffffff14; border-left:3px solid #ffffff33;
+    border-radius:8px; padding:7px 10px; font-size:.82rem; line-height:1.35;
+    animation:msgIn .35s ease;
+  }
+  .chatMsg.w{border-left-color:#e74c3c;}
+  .chatMsg.b{border-left-color:#5dade2;}
+  @keyframes msgIn{from{opacity:0; transform:translateX(-14px);}to{opacity:1; transform:none;}}
+  @media (max-width:1020px){ #chat{display:none;} }
+</style>
+</head>
+<body>
+<h1>♛ BOARD FALL ♛</h1>
+<div class="subtitle">A Dama Roguelike</div>
+
+<div id="hud">
+  <div class="hp red" id="hpRedBox"><span>🔴 Rossi</span><div class="pips" id="pipsW"></div></div>
+  <div class="hp blk" id="hpBlkBox"><span id="blkLabel">⚫ Neri</span><div class="pips" id="pipsB"></div></div>
+</div>
+
+<div id="status"><span class="dot" style="background:#c0392b"></span><span id="statusText">Toccano i Rossi</span></div>
+
+<div id="chat">
+  <div id="chatTitle">💬 Cronaca delle mangiate</div>
+  <div id="chatLog"></div>
+</div>
+
+<div id="stage"><div id="frame">
+  <div id="board"></div>
+  <div id="cast"></div>
+  <div id="flash"></div>
+</div></div>
+
+<div id="controls">
+  <div class="ctlLabel">👥 Giocatori</div>
+  <select id="mode">
+    <option value="ai-white">Tu = Rossi vs Computer (Neri)</option>
+    <option value="ai-black">Tu = Neri vs Computer (Rossi)</option>
+    <option value="2p">2 Giocatori</option>
+    <option value="boss">👹 Mini-Boss: Il Colosso</option>
+  </select>
+  <button id="newGame">🔄 Nuova partita</button>
+  <button id="undo">↩️ Annulla mossa</button>
+  <button id="hintBtn">💡 Suggerisci</button>
+  <button id="tdBtn">🎲 Vista 3D: ON</button>
+  <div class="bonusWrap">
+    <button id="greenBtn">🌿 Riquadri bonus: ON</button>
+    <div class="bonusPanel">
+      <div class="bpTitle">🌿 I riquadri bonus</div>
+      <div class="bpRow">🛡 <b>Scudo</b> — assorbe il prossimo attacco subito dalla pedina che lo calpesta, poi si spegne.</div>
+      <div class="bpRow">✨ <b>Vita / Rinascita</b> — una nuova pedina alleata entra in gioco: +1 HP (pip dorato in più nell'HUD!).</div>
+      <div class="bpRow">🎯 <b>Cacciatore</b> — clicca la sua pedina e usa "🪤 Posa trappola" sopra di essa: una trappola visibile che blocca il nemico 2 turni.</div>
+      <div class="bpRow">⚜️ <b>Paladino</b> — scudo solo da SINISTRA o DESTRA: non mangia ma fa muro. Click sulla pedina per ruotare lo scudo (consuma il turno).</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const N = 10;                 // Dama internazionale 10×10
+const MAXPIP = 15;            // rettangolini vita per lato nella modalità standard
+let board, turn, selected, legalMoves, mustContinueFrom, gameOver, caps, history, lastMove;
+/* --- riquadri verdi bonus --- */
+let greens={}, shields=new Set(), greenMode=true, hpBonus={w:0,b:0};
+/* --- cacciatore e paladino --- */
+let hunters=new Set(), hunterUsed=new Set(), traps={}, frozen=new Map(), paladins={}, trapMode=null;
+/* popup contestuale sopra la pedina selezionata: {r,c,kind:'trap'|'pal'} */
+let piecePop=null;
+/* --- 👹 Mini-Boss: Il Colosso --- */
+let boss=null, bossHitThisTurn=false, prevBossHp=10, winText=null;
+function isBoss(){ return document.getElementById('mode').value==='boss'; }
+
+/* ---------- chat delle mangiate ---------- */
+const FRASI_PEDINA=[
+  '{who} ha fatto fuori {pezzo}. Che fame di vincita!',
+  '{who} ha inghiottito {pezzo} con fare sprezzante. Che stile.',
+  'Povera {pezzo}: {who} l\'ha mangiata senza neppure masticare.',
+  '{who} aggiorna il proprio conteggio: {pezzo} è sparita. Mistery.',
+  '{who} ha trasformato {pezzo} in souvenir. Chissà che idea.',
+  'Notizia dell\'ultimora: {who} ha divorato {pezzo}. Gli altri pedini guardano con invidia.',
+  '{who} mangia {pezzo} e finge di non averne alcun ricordo.',
+  'Qualcuno ha visto {pezzo}? {who} dice di no con la faccia più seria.'
+];
+const FRASI_DAMA=[
+  '{who} ha mangiato {pezzo}. Addio regalo, benvenuto buffet!',
+  'La corona non basta: {who} ha divorato {pezzo} davanti a tutti.',
+  '{who} fa a fette {pezzo} come una pizza. Rispetto.',
+  'Tragedia annunciata: {who} ha mangiato {pezzo}. Il lutto è obbligatorio.'
+];
+const FRASI_BOSS_COLPITO=[
+  '⚔️ Un colpo secco sul Colosso! "ARRGH!" — borbotta lui, mentre tu fingi indifferenza.',
+  '💢 Il Gigante barcolla: una pedina rossa gli ha sferrato un colpo. Che fastidio!',
+  '🗡️ "Piccole formiche mi punturano!" borbotta il Colosso dopo la tua pedata.',
+  '🩸 Scintille ovunque: un\'altra pedina ha toccato il Colosso. La leggenda rosso-nera cresce.'
+];
+function chatMsg(captor, victimKing, chain){
+  const who = captor==='w' ? '🔴 Il Rosso' : '⚫ Il Nero';
+  const pezzo = victimKing ? 'una dama ♛' : 'una pedina';
+  const pool = victimKing ? FRASI_DAMA : FRASI_PEDINA;
+  let t = pool[Math.floor(Math.random()*pool.length)]
+    .split('{who}').join(who).split('{pezzo}').join(pezzo);
+  if(chain) t += ' …e pensa già alla prossima!';
+  const el=document.createElement('div');
+  el.className='chatMsg '+captor;
+  el.dataset.n = caps.w + caps.b; // numero di mangiate cumulative al momento del messaggio
+  el.textContent=t;
+  const log=document.getElementById('chatLog');
+  log.appendChild(el);
+  while(log.children.length>50) log.removeChild(log.firstChild);
+  log.scrollTop=log.scrollHeight;
+}
+
+const boardEl = document.getElementById('board');
+const statusText = document.getElementById('statusText');
+const statusDot = document.querySelector('.dot');
+
+function init(){
+  const bossMode = isBoss();
+  board = Array.from({length:N},()=>Array(N).fill(null));
+  boss=null;                                  // 🔴 sempre ripulito: switching modalità non lascia il Colosso in board
+  if(bossMode){
+    // 👹 setup Mini-Boss: 12 pedine rosse in basso (righe 7-9), il Colosso 2×2 in alto
+    for(const r of [7,8,9]) for(let c=1;c<=8;c++) if((r+c)%2===1) board[r][c]='w';
+    boss = { r:1, c:4, hp:10, maxHp:10, cooldown:2, nextAttack:null, dir:1 };
+  } else {
+    // modalità standard: 4 righe di pedine per lato (20 per giocatore)
+    for(let r=0;r<4;r++) for(let c=0;c<N;c++) if((r+c)%2===1) board[r][c]='b';
+    for(let r=N-4;r<N;r++) for(let c=0;c<N;c++) if((r+c)%2===1) board[r][c]='w';
+  }
+  turn='w'; selected=null; legalMoves=[]; mustContinueFrom=null; gameOver=false; winText=null;
+  caps={w:0,b:0}; history=[]; lastMove=null;
+  greens={}; shields=new Set(); hpBonus={w:0,b:0};
+  hunters=new Set(); hunterUsed=new Set(); traps={}; frozen=new Map(); paladins={}; trapMode=null;
+  bossHitThisTurn=false; prevBossHp = boss ? boss.hp : MAXPIP;
+  // HUD: nel Mini-Boss i Neri diventano il Colosso (pips neri dedicati)
+  document.getElementById('blkLabel').textContent = bossMode ? '👹 Il Colosso' : '⚫ Neri';
+  buildPips();
+  prevHp={w:MAXPIP, b:MAXPIP};
+  const log=document.getElementById('chatLog');
+  if(log){ log.innerHTML='';
+    const w=document.createElement('div'); w.className='chatMsg';
+    w.textContent = bossMode
+      ? '👹 IL COLOSSO si sveglia! Abbattilo colpendolo con le pedine adiacenti… o muori provando.'
+      : 'La partita comincia… che vinca il più affamato! 🍽️';
+    log.appendChild(w);
+  }
+  render(); updateStatus(); maybeAI();
+}
+
+function pieceColor(p){ return p==='w'||p==='W' ? 'w':'b'; }
+function isKing(p){ return p==='W'||p==='B'; }
+function ownDir(c){ return c==='w' ? -1 : 1; }
+function inB(r,c){ return r>=0&&r<N&&c>=0&&c<N; }
+
+function movesFor(r,c){
+  const p = board[r][c]; if(!p) return {moves:[],caps:[]};
+  if(frozen.has(r+','+c)) return {moves:[],caps:[]};   // 🪤 pedina bloccata dalla trappola
+  const col = pieceColor(p), king = isKing(p);
+  const isPal = !!paladins[r+','+c];                   // ⚜️ paladino: non mangia, fa solo da muro
+  // pedina: solo in avanti; dama: in tutte le diagonali, ma sempre di una casella
+  const dirs = king ? [[-1,-1],[-1,1],[1,-1],[1,1]] : [[ownDir(col),-1],[ownDir(col),1]];
+  const moves=[], caps=[];
+  for(const [dr,dc] of dirs){
+    const r1=r+dr,c1=c+dc;       // casella adiacente (o pezzo saltato)
+    if(!inB(r1,c1)) continue;
+    if(boss && bossCells().some(([br,bc])=>br===r1&&bc===c1)) continue; // 👹 il Colosso è un muro invalicabile
+    if(!board[r1][c1]) moves.push({r:r1,c:c1});
+    else if(!isPal && pieceColor(board[r1][c1])!==col){
+      const vp=paladins[r1+','+c1];
+      // lo scudo del paladino copre un solo lato: l'attacco da lì viene bloccato
+      if(vp && ((dc<0&&vp==='R')||(dc>0&&vp==='L'))) continue;
+      const r2=r1+dr,c2=c1+dc;   // atterraggio oltre il pezzo avversario
+      // 👹 guard: in modalità classica boss===null, bossCells() esploderebbe (bug "pedini ferme")
+      if(inB(r2,c2)&&!board[r2][c2]&&(!boss||!bossCells().some(([br,bc])=>br===r2&&bc===c2))) caps.push({r:r2,c:c2,cr:r1,cc:c1});
+    }
+  }
+  return {moves,caps};
+}
+
+function allMoves(col){
+  let moves=[], caps=[];
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+    if(board[r][c]&&pieceColor(board[r][c])===col){
+      const m = movesFor(r,c);
+      moves.push(...m.moves.map(x=>({...x,from:[r,c]})));
+      caps.push(...m.caps.map(x=>({...x,from:[r,c]})));
+    }
+  }
+  return {moves,caps};
+}
+
+function applyPiece(mv){
+  const [fr,fc]=mv.from;
+  let p = board[fr][fc];
+  board[fr][fc]=null;
+  if(!isKing(p) && ((p==='w'&&mv.r===0)||(p==='b'&&mv.r===N-1))) p=p.toUpperCase();
+  board[mv.r][mv.c]=p;
+}
+
+function doMove(mv){
+  history.push(JSON.stringify({board,turn,caps,mustContinueFrom,selected,legalMoves,lastMove,greens,shields:[...shields],hpBonus,hunters:[...hunters],hunterUsed:[...hunterUsed],traps,frozen:[...frozen.entries()],paladins,boss:boss?{...boss,nextAttack:boss.nextAttack?[...boss.nextAttack]:null}:null,bossHit:bossHitThisTurn}));
+  lastMove={from:mv.from,to:[mv.r,mv.c]};
+  // stati della pedina che si muove (scudo, froze, cacciatore, paladino) la seguono dove atterra
+  const fk=mv.from[0]+','+mv.from[1], dk=mv.r+','+mv.c;
+  const hadShield=shields.delete(fk);
+  const fzTurns=frozen.get(fk); frozen.delete(fk);
+  const wasHunter=hunters.delete(fk);
+  const usedTrap=hunterUsed.delete(fk);
+  const palSide=paladins[fk]; delete paladins[fk];
+  applyPiece(mv);
+  if(hadShield) shields.add(dk);
+  if(fzTurns!==undefined) frozen.set(dk,fzTurns);
+  if(wasHunter) hunters.add(dk);
+  if(usedTrap) hunterUsed.add(dk);
+  if(palSide) paladins[dk]=palSide;
+  let absorbed=false;
+  if(mv.cr!==undefined && shields.has(mv.cr+','+mv.cc)){
+    // 🛡 lo scudo absorbe la mangiata: la pedina bersaglio sopravvive
+    shields.delete(mv.cr+','+mv.cc);
+    absorbed=true;
+    chatSys('🛡 Lo scudo ha assorbito l\'attacco: la pedina sopravvive, ma lo scudo si spegne!');
+  }
+  if(mv.cr!==undefined && !absorbed){
+    const victimKing = isKing(board[mv.cr][mv.cc]); // info prima della rimozione
+    board[mv.cr][mv.cc]=null;
+    const captor=pieceColor(board[mv.r][mv.c]);
+    caps[captor]++;
+    // flash del bordo nel colore di chi mangia (rosso → rosso, nero → azzurro)
+    const fl=document.getElementById('flash');
+    fl.classList.remove('red','dark'); void fl.offsetWidth;
+    fl.classList.add(captor==='w'?'red':'dark');
+    // proiezione di luce dal bordo + riflesso sulle pedine
+    const cast=document.getElementById('cast');
+    cast.classList.remove('red','dark'); void cast.offsetWidth;
+    cast.classList.add(captor==='w'?'red':'dark');
+    boardEl.classList.remove('litRed','litDark'); void boardEl.offsetWidth;
+    boardEl.classList.add(captor==='w'?'litRed':'litDark');
+    setTimeout(()=>boardEl.classList.remove('litRed','litDark'),1400);
+    const more = movesFor(mv.r,mv.c).caps;
+    chatMsg(captor, victimKing, more.length>0);
+    if(more.length){
+      mustContinueFrom={r:mv.r,c:mv.c};
+      selected={r:mv.r,c:mv.c};
+      legalMoves=more.map(x=>({...x,from:[mv.r,mv.c]}));
+      trapCheck(mv.r,mv.c);
+      greenLanding(mv.r,mv.c);
+      bossTouch(mv);                       // 👹 anche le catture in catena colpiscono il Colosso
+      render(); updateStatus();
+      maybeAIChain();
+      return;
+    }
+  }
+  trapCheck(mv.r,mv.c);
+  greenLanding(mv.r,mv.c);
+  bossTouch(mv);                          // 👹 1 danno se atterra a contatto con il Colosso
+  mustContinueFrom=null; selected=null; legalMoves=[];
+  endTurn();
+}
+
+/* ---------- 👹 Il Colosso: mechaniche ---------- */
+function bossCells(){
+  const out=[];
+  for(let dr=0;dr<2;dr++)for(let dc=0;dc<2;dc++) out.push([boss.r+dr,boss.c+dc]);
+  return out;
+}
+function adjacentToBoss(r,c){
+  return bossCells().some(([br,bc])=>Math.abs(br-r)<=1&&Math.abs(bc-c)<=1);
+}
+/* una pedina che termina un movimento/cattura adiacente al perimetro 2×2 infligge 1 danno */
+function bossTouch(mv){
+  if(!isBoss()||!boss||gameOver) return;
+  // Nel Mini-Boss muove sempre UNA sola pedina per turno: il limite "1 colpo per pedina"
+  // coincide con "1 colpo per turno", tracciato con un flag — niente ambiguità tra caselle
+  // di partenza, doppi salti in catena o pedini diverse che passano dalla stessa casella.
+  if(bossHitThisTurn) return;
+  if(!adjacentToBoss(mv.r,mv.c)) return;
+  bossHitThisTurn=true;
+  const t=board[mv.r][mv.c];
+  const chi = isKing(t) ? 'Una dama ♛' : 'Una pedina rossa';
+  chatSys(FRASI_BOSS_COLPITO[Math.floor(Math.random()*FRASI_BOSS_COLPITO.length)]);
+  damageBoss(1);
+}
+function damageBoss(n){
+  if(!boss) return;
+  boss.hp=Math.max(0,boss.hp-n);
+  // flash di luce cremisi + riflesso sulle pedine, come una cattura
+  const cast=document.getElementById('cast');
+  cast.classList.remove('red','dark'); void cast.offsetWidth; cast.classList.add('red');
+  boardEl.classList.remove('litRed','litDark'); void boardEl.offsetWidth;
+  boardEl.classList.add('litRed');
+  // il Colosso si illumina come le pedine quando riceve danno
+  const bp=document.querySelector('.bossPiece');
+  if(bp){ bp.classList.remove('hit'); void bp.offsetWidth; bp.classList.add('hit'); }
+  setTimeout(()=>boardEl.classList.remove('litRed','litDark'),1400);
+  shakeBox('hpBlkBox');
+  if(boss.hp<=0){ winText='🏆 HAI SCONFITTO IL COLOSSO! 👑✨'; gameOver=true; }
+}
+function bossAct(){
+  if(!boss||gameOver) return;
+  boss.cooldown--;
+  if(boss.hp<=0) return;
+  if(boss.cooldown===1){ telegraphBoss(); return; }   // turno di avvertimento
+  if(boss.cooldown<=0){ if(!executeBossAttack()) boss.cooldown=2; }
+}
+function telegraphBoss(){
+  // evidenzia in rosso pulsante 3-4 caselle davanti al Colosso (dipende dalla marcia: su o giù)
+  const dir=boss.dir||1;
+  const row = dir>0 ? boss.r+2 : boss.r-1;      // davanti alla base della marcia
+  const cols=[];
+  for(let c=boss.c-1;c<=boss.c+2;c++){
+    if(!inB(row,c)) continue;
+    if(bossCells().some(([r2,c2])=>r2===row&&c2===c)) continue;
+    cols.push(c);
+  }
+  let cands=cols.map(c=>[row,c]);
+  // occasionalmente anche una diagonale più profonda davanti a sé
+  const deep=row+dir;
+  if(inB(deep,boss.c)&&!bossCells().some(([r2,c2])=>r2===deep&&c2===boss.c)) cands.push([deep,boss.c]);
+  // mescola e tieni 3-4 caselle
+  for(let i=cands.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [cands[i],cands[j]]=[cands[j],cands[i]]; }
+  const k=Math.min(cands.length, 3+(Math.random()<0.5?1:0));
+  boss.nextAttack=cands.slice(0,k);
+  chatSys('👹 Il Colosso TELEGRAFA il suo colpo! Le caselle rosse pulsanti sono in pericolo… copritevi o scappate!');
+}
+function executeBossAttack(){
+  // 1) Marcia alternata: avanza nella direzione corrente; toccata la fine della scacchiera
+  //    (in basso o in alto) si volta e marcia nel senso opposto — su e giù, su e giù…
+  const dir=boss.dir||1;
+  let nr=boss.r+dir;
+  if(nr<0||nr>N-2){ boss.dir=-dir; nr=boss.r+boss.dir; }   // bordo: inverti la marcia
+  if(nr>=0&&nr<=N-2&&nr!==boss.r){
+    const cells=[];
+    for(let dr=0;dr<2;dr++)for(let dc=0;dc<2;dc++) cells.push([nr+dr,boss.c+dc]);
+    if(cells.every(([r,c])=>inB(r,c)&&!board[r][c])) boss.r=nr;   // bloccato da una pedina: resta fermo
+  }
+  // 2) 🪤 se calpesta una trappola per orsi del Cacciatore: turno perso + 1 danno
+  for(const [r,c] of bossCells()){
+    const k=r+','+c, t=traps[k];
+    if(t){
+      delete traps[k];
+      boss.cooldown++;                                   // perde il turno successivo
+      boss.nextAttack=null;
+      damageBoss(1);
+      chatSys('💥 SCATTO! Il Colosso calpesta una trappola per orsi: 1 danno e turno perso! 🪤');
+      return true;                                     // trappola scattata: niente reset del cooldown
+    }
+  }
+  // 3) esegue l'attacco telegrafato sulle caselle indicate
+  if(boss.nextAttack&&boss.nextAttack.length){
+    let hitAny=false;
+    for(const [r,c] of boss.nextAttack){
+      if(!inB(r,c)) continue;
+      if(bossCells().some(([br,bc])=>br===r&&bc===c)) continue; // mai su sé stesso
+      const p=board[r][c];
+      if(!p||pieceColor(p)!=='w') continue;             // colpisce solo i Rossi
+      hitAny=true;
+      const k=r+','+c;
+      if(shields.has(k)){                              // 🛡 scudo: assorbe il colpo
+        shields.delete(k);
+        chatSys('🛡 Lo scudo ha assorbito la carica del Colosso! Il colpo si spegne nel verde.');
+        continue;
+      }
+      const vp=paladins[k];                            // ⚜️ paladino: para solo dal lato dello scudo
+      if(vp&&((c<boss.c&&vp==='R')||(c>boss.c&&vp==='L'))){
+        delete paladins[k];
+        chatSys('⚜️ IL PALADINO PARA la carica del Colosso con lo scudo — ma lo scudo si consuma!');
+        continue;
+      }
+      // travolto: la pedina rossa viene eliminata (come una mangiata)
+      const victimKing=isKing(p);
+      board[r][c]=null;
+      caps.b++;
+      const fl=document.getElementById('flash');
+      fl.classList.remove('red','dark'); void fl.offsetWidth; fl.classList.add('red');
+      const cast=document.getElementById('cast');
+      cast.classList.remove('red','dark'); void cast.offsetWidth; cast.classList.add('red');
+      boardEl.classList.remove('litRed','litDark'); void boardEl.offsetWidth;
+      boardEl.classList.add('litRed');
+      setTimeout(()=>boardEl.classList.remove('litRed','litDark'),1400);
+      chatSys(victimKing
+        ? '👹 IL COLOSSO ha spazzato via una DAMA ♛ come fosse briciole. Rispetto… terrorizzato.'
+        : '👹 IL COLOSSO HA CALPESTATO una pedina rossa! 💥 La cronaca piange, la scacchiera trema.');
+    }
+    if(!hitAny) chatSys('👹 Il Colosso colpisce il vuoto con furia… patetico. Il telegrafo era per finta?');
+  }
+  boss.nextAttack=null;                                // il telegrafo si consuma
+}
+
+/* --- riquadri verdi: comparsa ed effetti --- */
+function chatSys(text){
+  const log=document.getElementById('chatLog');
+  if(!log) return;
+  const d=document.createElement('div');
+  d.className='chatMsg';
+  d.textContent=text;
+  log.appendChild(d);
+  while(log.children.length>60) log.removeChild(log.firstChild);
+  log.scrollTop=log.scrollHeight;
+}
+function emptyDarkSquares(){
+  const out=[];
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+    if(boss && bossCells().some(([br,bc])=>br===r&&bc===c)) continue; // mai sotto il Colosso
+    if((r+c)%2===1 && !board[r][c] && !greens[r+','+c]) out.push([r,c]);
+  }
+  return out;
+}
+function greenConditionMet(){
+  const hpW=MAXPIP-caps.b+hpBonus.w;   // anche la vita extra dei bonus conta
+  if(boss){
+    if(hpW<=8) return true;                           // metà vita o meno
+  } else {
+    const hpB=MAXPIP-caps.w+hpBonus.b;
+    if(hpW<=8 || hpB<=8) return true;                // metà vita o meno
+  }
+  let pieces=0;
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++) if(board[r][c]) pieces++;
+  return pieces<=22;                                 // metà scacchiera più o meno libera
+}
+function maybeSpawnGreen(){
+  if(!greenMode || gameOver) return;
+  if(Object.keys(greens).length>=3) return;
+  if(!greenConditionMet()) return;
+  const empties=emptyDarkSquares();
+  if(!empties.length) return;
+  const [r,c]=empties[Math.floor(Math.random()*empties.length)];
+  const roll=Math.random();
+  const type = roll<0.35 ? 'shield' : roll<0.65 ? 'spawn' : roll<0.85 ? 'hunter' : 'paladin';
+  greens[r+','+c]={type};
+  chatSys(type==='hunter'   ? '🟫 Un riquadro marrone compare: chi lo calpesta diventa CACCIATORE!'
+        : type==='paladin'  ? '⚜️ Un riquadro d\'argento compare: chi lo calpesta diventa PALADINO!'
+        : '🌿 Un riquadro verde misterioso brilla sulla scacchiera…');
+}
+function greenLanding(r,c){
+  const k=r+','+c, g=greens[k];
+  if(!g || !board[r][c]) return;
+  delete greens[k];
+  const col=pieceColor(board[r][c]);
+  const nome = col==='w' ? 'rossa' : 'nera';
+  if(g.type==='shield'){
+    shields.add(k);
+    chatSys('🛡 Vita extra per una pedina '+nome+': il prossimo attacco contro di lei verrà assorbito!');
+  } else if(g.type==='hunter'){
+    hunters.add(k);
+    chatSys('🎯 Una pedina '+nome+' diventa CACCIATORE! Cliccala di nuovo e usa "🪤 Posa trappola" comparso sopra di essa.');
+  } else if(g.type==='paladin'){
+    const lato=Math.random()<0.5?'L':'R';
+    paladins[k]=lato;
+    chatSys('⚜️ Una pedina '+nome+' diventa PALADINO: lo scudo copre la '+(lato==='L'?'SINISTRA':'DESTRA')+'. Non mangia, ma fa muro! Click sulla pedina per ruotarlo (consuma il turno).');
+  } else {
+    // nuova pedina alleata: entra solo nelle prime righe di casa sua, mai in territorio nemico
+    const empties=spawnSquaresFor(col);
+    if(empties.length){
+      const [nr,nc]=empties[Math.floor(Math.random()*empties.length)];
+      board[nr][nc]=col;
+      hpBonus[col]++;
+      chatSys('✨ Rinascita! Una nuova pedina '+nome+' entra in gioco vicino a casa sua: +1 HP (pip dorato nell\'HUD)!');
+    } else {
+      shields.add(k);
+      chatSys('🛡 Scudo concesso: nessuna casella libera per la nuova pedina.');
+    }
+  }
+}
+/* ✨ zona di rinascita: prima le prime 3 righe di casa, poi tutta la propria metà campo.
+   Le nuove pedine non finiscono mai dal lato avversario (dove resterebbero spesso bloccate). */
+function spawnSquaresFor(col){
+  const ok=(r,c)=>(r+c)%2===1 && !board[r][c] && !greens[r+','+c]
+    && !(boss&&bossCells().some(([br,bc])=>br===r&&bc===c));
+  let cand=[];
+  for(let d=0;d<3&&!cand.length;d++){
+    const r = col==='w' ? N-1-d : d;
+    for(let c=0;c<N;c++) if(ok(r,c)) cand.push([r,c]);
+  }
+  if(!cand.length){
+    for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+      const own = col==='w' ? r>=N/2 : r<N/2;
+      if(own&&ok(r,c)) cand.push([r,c]);
+    }
+  }
+  return cand;
+}
+/* --- trappola per orsi invisibile del cacciatore --- */
+function trapCheck(r,c){
+  const k=r+','+c, t=traps[k];
+  if(!t || !board[r][c]) return;
+  if(t.owner===pieceColor(board[r][c])) return; // il posatore è immune alla propria trappola
+  delete traps[k];
+  frozen.set(k,3); // 3 tacche: la prima si consuma alla fine del turno stesso → 2 turni bloccati
+  chatSys('💥 SCATTO! La trappola ha preso una pedina '+ (pieceColor(board[r][c])==='w'?'rossa':'nera') +': bloccata per 2 turni!');
+}
+function startTrapMode(){
+  if(gameOver) return;
+  piecePop=null;
+  const side=aiSide(); if(side&&turn===side&&!mustContinueFrom) return;
+  if(mustContinueFrom){ chatSys('🪤 Non puoi posare trappole durante una cattura multipla!'); return; }
+  trapMode=null;
+  if(!selected){ chatSys('🪤 Seleziona prima un Cacciatore 🎯 (la pedina col mirino).'); render(); return; }
+  const k=selected.r+','+selected.c;
+  if(!hunters.has(k)){ chatSys('🪤 Quella pedina non è un Cacciatore.'); render(); return; }
+  if(hunterUsed.has(k)){ chatSys('🪤 Questo Cacciatore ha già posato la sua trappola.'); render(); return; }
+  const dir=ownDir(turn);
+  const squares=[[selected.r+dir,selected.c-1],[selected.r+dir,selected.c+1]]
+    .filter(([r,c])=>inB(r,c)&&!board[r][c]&&!greens[r+','+c]&&!(boss&&bossCells().some(([br,bc])=>br===r&&bc===c)));
+  if(!squares.length){ chatSys('🪤 Il Cacciatore non ha spazio libero davanti per la trappola!'); render(); return; }
+  trapMode={from:selected, squares};
+  chatSys('🪤 Clicca una casella luminosa davanti al cacciatore per posare la trappola…');
+  render();
+}
+function placeTrapOn(r,c){
+  traps[r+','+c]={owner:turn};
+  hunterUsed.add(selected.r+','+selected.c);
+  trapMode=null; piecePop=null;
+  chatSys('🪤 Trappola posata! È visibile a tutti… ma scatta solo quando la calpesta il nemico.');
+  render();
+}
+/* ⚜️ il Paladino ruota lo scudo a SINISTRA o DESTRA: l'azione consuma il turno di chi muove */
+function rotatePaladin(r,c,lato){
+  const k=r+','+c;
+  if(gameOver||!paladins[k]) return;
+  paladins[k]=lato;
+  piecePop=null; selected=null; legalMoves=[]; trapMode=null;
+  chatSys('⚜️ Il Paladino ruota lo scudo verso '+ (lato==='L'?'SINISTRA 🛡️':'DESTRA 🛡️') +' — e consuma il turno!');
+  endTurn();
+}
+
+function endTurn(){
+  const mover=turn;
+  turn = turn==='w'?'b':'w';
+  // 🔻 decglia i contatori delle pedine bloccate del lato che ha appena mosso
+  for(const [k,t] of [...frozen]){
+    const [r,c]=k.split(',').map(Number);
+    const p=board[r][c];
+    if(p && pieceColor(p)===mover){
+      if(t<=1) frozen.delete(k); else frozen.set(k,t-1);
+    }
+  }
+  if(isBoss()){ bossEndTurn(); return; }   // 👹 nel Mini-Boss il Colosso agisce dopo la mossa rossa
+  const {moves,caps:c} = allMoves(turn);
+  if(moves.length===0&&c.length===0){ gameOver=true; render(); updateStatus('end'); return; }
+  maybeSpawnGreen();
+  render(); updateStatus(); maybeAI();
+}
+
+/* 👹 fine turno nel Mini-Boss: i Rossi muovono sempre, il Colosso risponde */
+function bossEndTurn(){
+  turn='w';
+  if(gameOver){ render(); updateStatus('end'); return; }
+  bossHitThisTurn=false;                 // nuovi colpi disponibili per il turno successivo
+  const {moves,caps:c}=allMoves('w');
+  if(moves.length===0&&c.length===0){
+    winText='💀 Il Colosso ha travolto tutto: hai perso!'; gameOver=true;
+    render(); updateStatus('end'); return;
+  }
+  if(MAXPIP-caps.b+hpBonus.w<=0){
+    winText='💀 HP a zero: il Colosso ti ha prosciugato. Hai perso!'; gameOver=true;
+    render(); updateStatus('end'); return;
+  }
+  bossAct();
+  if(gameOver){ render(); updateStatus('end'); return; }
+  const m2=allMoves('w');
+  if(m2.moves.length===0&&m2.caps.length===0){
+    winText='💀 Il Colosso ha bloccato ogni mossa: hai perso!'; gameOver=true;
+    render(); updateStatus('end'); return;
+  }
+  maybeSpawnGreen();
+  render(); updateStatus();
+}
+
+function aiSide(){
+  const mode=document.getElementById('mode').value;
+  return mode==='ai-white'?'b':(mode==='ai-black'?'w':null);
+}
+
+/* ---------- AI ---------- */
+function evalBoard(col){
+  let s=0;
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+    const p=board[r][c]; if(!p)continue;
+    const v = isKing(p)?3:1;
+    s += pieceColor(p)===col ? v : -v;
+  }
+  return s;
+}
+
+function minimax(depth, col, alpha, beta, maximizing){
+  const {moves,caps}=allMoves(col);
+  const list = caps.length?caps:moves;
+  if(depth===0) return evalBoard('b');
+  if(list.length===0) return maximizing?-99:99;
+  if(maximizing){
+    let best=-Infinity;
+    for(const mv of list.slice(0,14)){
+      const save=JSON.stringify(board);
+      applyPiece(mv); if(mv.cr!==undefined)board[mv.cr][mv.cc]=null;
+      best=Math.max(best,minimax(depth-1,'w',alpha,beta,false));
+      board=JSON.parse(save); alpha=Math.max(alpha,best); if(beta<=alpha)break;
+    }
+    return best;
+  } else {
+    let best=Infinity;
+    for(const mv of list.slice(0,14)){
+      const save=JSON.stringify(board);
+      applyPiece(mv); if(mv.cr!==undefined)board[mv.cr][mv.cc]=null;
+      best=Math.min(best,minimax(depth-1,'b',alpha,beta,true));
+      board=JSON.parse(save); beta=Math.min(beta,best); if(beta<=alpha)break;
+    }
+    return best;
+  }
+}
+
+function pickBestMove(list){
+  let best=null, bestV = turn==='b' ? -Infinity : Infinity;
+  for(const mv of list){
+    const save=JSON.stringify(board);
+    applyPiece(mv); if(mv.cr!==undefined)board[mv.cr][mv.cc]=null;
+    const v=minimax(3, turn==='b'?'w':'b', -Infinity, Infinity, turn!=='b');
+    board=JSON.parse(save);
+    if(turn==='b'&&v>bestV){bestV=v;best=mv;}
+    if(turn==='w'&&v<bestV){bestV=v;best=mv;}
+  }
+  return best||list[0];
+}
+
+function maybeAI(){
+  const side=aiSide();
+  if(gameOver||!side||turn!==side) return;
+  statusText.textContent='Il computer sta pensando…';
+  setTimeout(()=>{
+    if(gameOver) return;
+    const {moves,caps}=allMoves(turn);
+    doMove(pickBestMove(caps.length?caps:moves));
+  },350);
+}
+
+function maybeAIChain(){
+  const side=aiSide();
+  if(gameOver||!side||turn!==side||!mustContinueFrom) return;
+  setTimeout(()=>{ if(!gameOver&&mustContinueFrom) doMove(pickBestMove(legalMoves)); },350);
+}
+
+/* ---------- interazione ---------- */
+function onClick(r,c){
+  if(gameOver) return;
+  const side=aiSide();
+  if(side&&turn===side&&!mustContinueFrom) return; // turno del computer: ignora i click
+  if(trapMode){
+    const hit=trapMode.squares.find(s=>s[0]===r&&s[1]===c);
+    if(hit){ placeTrapOn(r,c); return; }
+    trapMode=null; // clic altrove: annulla la posa
+  }
+  if(mustContinueFrom){
+    const mv=legalMoves.find(m=>m.r===r&&m.c===c);
+    if(mv) doMove(mv);
+    return;
+  }
+  if(selected){
+    const mv=legalMoves.find(m=>m.from[0]===selected.r&&m.from[1]===selected.c&&m.r===r&&m.c===c);
+    if(mv){ doMove(mv); return; }
+  }
+  const p=board[r][c];
+  if(p&&pieceColor(p)===turn){
+    if(frozen.has(r+','+c)){ chatSys('🪤 Quella pedina è bloccata dalla trappola!'); selected=null; legalMoves=[]; piecePop=null; render(); return; }
+    const {moves,caps}=movesFor(r,c);
+    const all=allMoves(turn);
+    if(all.caps.length&&!caps.length){ selected=null; legalMoves=[]; piecePop=null; render(); return; }
+    selected={r,c};
+    legalMoves=[...moves,...caps].map(m=>({...m,from:[r,c]}));
+    // 🎯⚜️ popup sopra la pedina: trappola per il Cacciatore, rotazione scudo per il Paladino
+    const pk=r+','+c;
+    if(hunters.has(pk)&&!hunterUsed.has(pk)) piecePop={r,c,kind:'trap'};
+    else if(paladins[pk]) piecePop={r,c,kind:'pal'};
+    else piecePop=null;
+  } else { selected=null; legalMoves=[]; piecePop=null; }
+  render();
+}
+
+function undo(){
+  const side=aiSide();
+  let s;
+  do{
+    if(history.length===0) return;
+    s=JSON.parse(history.pop());
+  }while(side && s.turn===side); // in modalità AI torna al tuo turno (salta gli stati del computer)
+  board=s.board; turn=s.turn; caps=s.caps; mustContinueFrom=null; lastMove=s.lastMove||null;
+  greens=s.greens||{}; shields=new Set(s.shields||[]); hpBonus=s.hpBonus||{w:0,b:0};
+  hunters=new Set(s.hunters||[]); hunterUsed=new Set(s.hunterUsed||[]); traps=s.traps||{}; frozen=new Map(s.frozen||[]); paladins=s.paladins||{}; trapMode=null;
+  // 👹 il Colosso torna com'era: posizione, HP, telegrafo e colpi del turno
+  boss = s.boss ? {...s.boss, dir:s.boss.dir||1, nextAttack:s.boss.nextAttack?[...s.boss.nextAttack]:null} : null;
+  bossHitThisTurn=!!s.bossHit;
+  prevBossHp = boss ? boss.hp : MAXPIP;
+  winText=null;
+  selected=null; legalMoves=[];
+  gameOver=false;
+  // rimuove dalla chat i messaggi delle mangiate annullate
+  const total=caps.w+caps.b;
+  document.querySelectorAll('.chatMsg[data-n]').forEach(m=>{ if(+m.dataset.n>total) m.remove(); });
+  render(); updateStatus(); maybeAI();
+}
+
+/* ---------- render ---------- */
+function render(){
+  boardEl.innerHTML='';
+  const selMoves = mustContinueFrom ? legalMoves
+    : (selected ? legalMoves.filter(m=>m.from[0]===selected.r&&m.from[1]===selected.c) : []);
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+    const sq=document.createElement('div');
+    sq.className='sq '+((r+c)%2===1?'dark':'light');
+    if(selected&&selected.r===r&&selected.c===c) sq.classList.add('sel');
+    if(lastMove&&((lastMove.from[0]===r&&lastMove.from[1]===c)||(lastMove.to[0]===r&&lastMove.to[1]===c))) sq.classList.add('last');
+    const mv=selMoves.find(m=>m.r===r&&m.c===c);
+    if(mv) sq.classList.add(mv.cr!==undefined?'hl-cap':'hl-move');
+    // 👹 telegrafo dell'attacco: caselle in rosso pulsante
+    if(boss&&boss.nextAttack&&boss.nextAttack.some(s=>s[0]===r&&s[1]===c)) sq.classList.add('boss-warn');
+    const g=greens[r+','+c];
+    if(g){
+      sq.classList.add(g.type==='hunter'?'brownsp':g.type==='paladin'?'silversp':'green');
+      const b=document.createElement('span');
+      b.className='gbadge';
+      b.textContent = g.type==='shield' ? '🛡' : g.type==='spawn' ? '✨' : g.type==='hunter' ? '🎯' : '⚜️';
+      sq.appendChild(b);
+    }
+    if(trapMode && trapMode.squares.some(s=>s[0]===r&&s[1]===c)) sq.classList.add('trap-target');
+    // 🪤 trappole dei Cacciatori: visibili a tutti (scattano solo sulle pedine nemiche)
+    if(traps[r+','+c]){
+      sq.classList.add('trapped');
+      const tb=document.createElement('span');
+      tb.className='gbadge tbadge';
+      tb.textContent='🪤';
+      sq.appendChild(tb);
+    }
+    const p=board[r][c];
+    if(p){
+      const k=r+','+c;
+      const el=document.createElement('div');
+      el.className='piece '+pieceColor(p)+' '+(isKing(p)?'king':'');
+      if(shields.has(k)) el.classList.add('shielded');
+      if(paladins[k]){
+        el.classList.add('pal');
+        const sb=document.createElement('span');
+        sb.className='sbadge'; sb.textContent='🛡';
+        if(paladins[k]==='L') sb.style.left='3px'; else sb.style.right='3px';
+        sq.appendChild(sb);
+      }
+      if(frozen.has(k)){
+        el.classList.add('frozen');
+        const fb=document.createElement('span');
+        fb.className='sbadge'; fb.textContent='🪤'; fb.style.left='50%'; fb.style.transform='translateX(-50%)';
+        sq.appendChild(fb);
+      }
+      if(hunters.has(k)){
+        const hb=document.createElement('span');
+        hb.className='hbadge'; hb.textContent='🎯';
+        sq.appendChild(hb);
+      }
+      sq.appendChild(el);
+    }
+    sq.addEventListener('click',()=>onClick(r,c));
+    boardEl.appendChild(sq);
+  }
+  // 👹 il Colosso: pedina gigante 2×2 sovrapposta alla griglia, con corona e HP
+  if(boss){
+    const el=document.createElement('div');
+    el.className='bossPiece';
+    el.style.left=(boss.c/N*100)+'%';
+    el.style.top=(boss.r/N*100)+'%';
+    el.style.width=(2/N*100)+'%';
+    el.style.height=(2/N*100)+'%';
+    const cr=document.createElement('span'); cr.className='bcrown'; cr.textContent='👑';
+    const hp=document.createElement('span'); hp.className='bhpTxt'; hp.textContent=Math.max(0,boss.hp)+'/'+boss.maxHp;
+    el.appendChild(cr); el.appendChild(hp);
+    boardEl.appendChild(el);
+  }
+  // 🎯⚜️ popup contestuale sopra la pedina selezionata (il validare lo stato a ogni render lo nasconde da solo)
+  if(piecePop){
+    const pk=piecePop.r+','+piecePop.c;
+    const valid=piecePop.kind==='trap' ? (hunters.has(pk)&&!hunterUsed.has(pk)) : !!paladins[pk];
+    if(!valid||!board[piecePop.r][piecePop.c]) piecePop=null;
+    else{
+      const pop=document.createElement('div');
+      pop.className='piecePop'+(piecePop.r===0?' below':'');
+      // clamp orizzontale: il popup resta dentro la scacchiera (overflow:hidden)
+      const lim=piecePop.kind==='trap'?13:17;
+      pop.style.left=Math.min(Math.max((piecePop.c+0.5)/N*100,lim),100-lim)+'%';
+      pop.style.top=(piecePop.r/N*100)+'%';
+      const mk=(label,fn)=>{
+        const b=document.createElement('button');
+        b.className='popBtn'; b.textContent=label;
+        b.addEventListener('click',e=>{ e.stopPropagation(); fn(); });
+        pop.appendChild(b);
+      };
+      if(piecePop.kind==='trap') mk('🪤 Posa trappola',()=>startTrapMode());
+      else{
+        mk('🛡️ SINISTRA',()=>rotatePaladin(piecePop.r,piecePop.c,'L'));
+        mk('DESTRA 🛡️',()=>rotatePaladin(piecePop.r,piecePop.c,'R'));
+      }
+      boardEl.appendChild(pop);
+    }
+  }
+  updateHUD();
+}
+
+/* --- HUD della vita: 15 rettangolini per lato (-1 per pedina persa), HP del Colosso al posto dei Neri --- */
+let prevHp={w:MAXPIP,b:MAXPIP};
+function buildPips(){
+  const boxW=document.getElementById('pipsW'); boxW.innerHTML='';
+  for(let i=0;i<MAXPIP;i++){
+    const p=document.createElement('div');
+    p.className='pip red';
+    boxW.appendChild(p);
+  }
+  const boxB=document.getElementById('pipsB'); boxB.innerHTML='';
+  const bossMode=isBoss();
+  const total=bossMode?10:MAXPIP;
+  for(let i=0;i<total;i++){
+    const p=document.createElement('div');
+    p.className='pip '+(bossMode?'boss':'blk');
+    boxB.appendChild(p);
+  }
+}
+/* ✨ adegua il numero di pip: i riquadri Rinascita aggiungono pip DORATI (vita extra oltre le 15 base) */
+function fitPips(id,total,cls){
+  const box=document.getElementById(id);
+  while(box.children.length>total) box.removeChild(box.lastChild);
+  while(box.children.length<total){
+    const i=box.children.length;
+    const p=document.createElement('div');
+    p.className='pip '+cls+(i>=MAXPIP?' bonus':'');
+    box.appendChild(p);
+  }
+}
+function setSidePips(id, hp, oldHp, total){
+  const pips=document.getElementById(id).children;
+  let maxDelay=0, fell=false;
+  for(let i=0;i<total;i++){
+    const p=pips[i];
+    if(!p) break;                             // HUD più corta del previsto: esci
+    p.classList.remove('fall','lost');
+    if(i<hp) continue;                       // ancora viva
+    if(i<oldHp){                             // appena persa → cade sulla scacchiera
+      const d=(oldHp-1-i)*90;
+      maxDelay=Math.max(maxDelay,d);
+      fell=true;
+      p.style.animationDelay=d+'ms';
+      p.classList.add('fall');
+    } else {
+      p.classList.add('lost');              // già persa in un turno precedente
+    }
+  }
+  if(fell){
+    setTimeout(()=>{
+      for(let i=hp;i<total;i++){
+        const p=pips[i];
+        if(!p) continue;                      // HUD ricostruita nel frattempo (es. cambio modalità)
+        if(p.classList.contains('fall')){p.classList.remove('fall');p.classList.add('lost');}
+      }
+    }, maxDelay+950);
+  }
+}
+function updateHUD(){
+  // 🐛 fix "HP non si aggiornano": la vita extra dei riquadri bonus non viene più troncata
+  // a MAXPIP (il clamp nascondeva le perdite successive). Oltre 15 compaiono pip dorati.
+  const totW=MAXPIP+Math.max(0,hpBonus.w);
+  fitPips('pipsW',totW,'red');
+  const hpW=Math.max(0,MAXPIP-caps.b+hpBonus.w);
+  setSidePips('pipsW',hpW,prevHp.w,totW);
+  if(hpW<prevHp.w) shakeBox('hpRedBox');
+  prevHp={w:hpW,b:prevHp.b};
+  if(isBoss()){
+    fitPips('pipsB',10,'boss');
+    const bhp=boss?Math.max(0,boss.hp):0;
+    setSidePips('pipsB',bhp,prevBossHp,10);
+    if(bhp<prevBossHp) shakeBox('hpBlkBox');
+    prevBossHp=bhp;
+  } else {
+    const totB=MAXPIP+Math.max(0,hpBonus.b);
+    fitPips('pipsB',totB,'blk');
+    const hpB=Math.max(0,MAXPIP-caps.w+hpBonus.b);
+    setSidePips('pipsB',hpB,prevHp.b,totB);
+    if(hpB<prevHp.b) shakeBox('hpBlkBox');
+    prevHp.b=hpB;
+  }
+}
+function shakeBox(id){
+  const el=document.getElementById(id);
+  el.classList.remove('hurt'); void el.offsetWidth; el.classList.add('hurt');
+}
+
+function updateStatus(mode){
+  if(gameOver||mode==='end'){
+    statusDot.style.background='var(--gold)';
+    if(winText){ statusText.textContent=winText; return; }
+    const {moves,caps:cc}=allMoves(turn);
+    let text='🏆 Vince ';
+    if(moves.length===0&&cc.length===0) text += turn==='w'?'i Neri!':'i Rossi!';
+    statusText.textContent=text;
+    return;
+  }
+  const red=turn==='w';
+  statusDot.style.background = red?'#c0392b':'#2c3e50';
+  let t = red?'Toccano i Rossi':'Toccano i Neri';
+  if(mustContinueFrom) t+=' — cattura di nuovo!';
+  else if(allMoves(turn).caps.length) t+=' (cattura obbligatoria!)';
+  if(isBoss()&&boss&&boss.hp>0){
+    t += boss.cooldown===1 ? ' — 👹 il Colosso tele grafa…' : boss.cooldown===0 ? ' — 👹 IL COLOSSO STA COLPENDO!' : '';
+  }
+  statusText.textContent=t;
+}
+
+/* --- suggerimento mossa --- */
+function hint(){
+  if(gameOver) return;
+  const side=aiSide();
+  if(side&&turn===side) return; // non suggerire durante il turno del computer
+  const {moves,caps}=allMoves(turn);
+  const list=caps.length?caps:moves;
+  if(!list.length) return;
+  const mv=pickBestMove(list);
+  render();
+  const sqs=boardEl.children;
+  const mark=(r,c)=>{ if(sqs[r*N+c]) sqs[r*N+c].classList.add('hint'); };
+  mark(mv.from[0],mv.from[1]); mark(mv.r,mv.c);
+  if(mv.cr!==undefined) mark(mv.cr,mv.cc);
+  statusText.textContent='💡 Mossa suggerita evidenzia in verde';
+  setTimeout(()=>{ [...boardEl.children].forEach(s=>s.classList.remove('hint')); updateStatus(); },1500);
+}
+
+document.getElementById('newGame').addEventListener('click',init);
+document.getElementById('undo').addEventListener('click',undo);
+document.getElementById('hintBtn').addEventListener('click',hint);
+document.getElementById('tdBtn').addEventListener('click',()=>{
+  const on=document.body.classList.toggle('td');
+  document.getElementById('tdBtn').textContent = on?'🎲 Vista 3D: ON':'🎲 Vista 3D: OFF';
+});
+document.getElementById('greenBtn').addEventListener('click',()=>{
+  greenMode=!greenMode;
+  if(!greenMode){ greens={}; shields=new Set(); traps={}; frozen=new Map(); hunters=new Set(); hunterUsed=new Set(); paladins={}; trapMode=null; }
+  document.getElementById('greenBtn').textContent = greenMode?'🌿 Riquadri bonus: ON':'🌿 Riquadri bonus: OFF';
+  render(); updateStatus();
+});
+document.getElementById('mode').addEventListener('change',init);
+
+document.body.classList.add('td'); // vista 3D attiva di default
+init();
+</script>
+</body>
+</html>
