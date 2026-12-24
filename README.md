@@ -1,5 +1,7 @@
 # 👑 BoardFall — A Dama Roguelike
 
+**Current version: v2.1** — see [CHANGELOG.md](CHANGELOG.md) for the full release history.
+
 A complete **draughts/checkers** game with a roguelike twist, all in a single HTML file — no dependencies, no build step, no internet needed. Just open it and play.
 
 All the code (HTML, CSS, and JavaScript) lives in `index.html`: perfect for GitHub Pages or just double-clicking it locally.
@@ -10,12 +12,15 @@ Open `index.html` with a double click (any modern browser). Nothing else require
 
 ## 🎮 Game Modes
 
+Two separate dropdowns in the control panel: **Players** (vs Computer / 2 Players) and **Mini-Boss** (None / Colossus / Archer). Picking a mini-boss replaces your opponent.
+
 | Mode | Description |
 |---|---|
 | **You = Reds vs Computer** | You play the Reds, the AI moves the Blacks (minimax search) |
 | **You = Blacks vs Computer** | You play the Blacks, the AI moves the Reds |
 | **2 Players** | Same screen, alternating turns |
-| **👹 Mini-Boss: The Colossus** | A 4v15 showdown: a giant boss with 10 HP that marches back and forth across the board, telegraphs its attacks — defeat it before it wipes you out |
+| **👹 Mini-Boss: The Colossus** | A 1v15 showdown: a giant boss with 10 HP that marches back and forth across the board, telegraphs its attacks — defeat it before it wipes you out |
+| **🏹 Mini-Boss: The Archer** | A mobile 1×1 archer with 8 HP. It repositions toward your nearest piece (movement consumes its turn), then telegraphs a volley and fires down marked squares, alternating between **diagonal crosses (X)** and **straight rows + columns (+)**, each with range 3. Shields and Paladin shields can absorb arrows; traps are useless against him |
 
 ## 🌿 Bonus Tiles (toggleable from the panel)
 
@@ -33,11 +38,13 @@ Hover over **🌿 Bonus Tiles** in the panel for the full legend.
 - **↩️ Undo move** — undo the last move (including the computer's)
 - **💡 Hint** — highlights the best move as computed by the AI
 - **🎲 3D View** — tilted perspective on the board
+- **⏱️ Computer speed** — set how fast the AI plays: Fast ⚡ / Normal 🐢 (default) / Slow 🧠
 - **🌿 Bonus Tiles** — toggle bonuses on/off (with hover legend)
+- **🇮🇹 ITA · 🇬🇧 ENG** — switch the whole interface (menu, status, chronicle, boss taunts) between Italian and English; the choice is remembered between sessions
 
 ## ❤️ Health HUD
 
-Each side has 15 piece-shaped pips: they drop with a cinematic animation when you lose a piece. Extra life from ✨ Revival tiles appears as **golden pips** beyond the 15th, so losses always display correctly.
+Each side has one pip per starting piece (20 in standard games, 12 in mini-boss fights): they drop with a cinematic animation when you lose a piece, so the bar always matches the army on the board. Extra life from ✨ Revival tiles appears as **golden pips** beyond the last regular one, so losses always display correctly. Any piece of the side to move that can capture shows a pulsing golden **"!" badge** on its corner — no more hunting for captures by eye.
 
 ## 📝 Technical Notes
 
@@ -45,6 +52,12 @@ Each side has 15 piece-shaped pips: they drop with a cinematic animation when yo
 - 3D pieces with specular highlights, falling-pip animations, boss attack telegraphing
 - Live game chronicle with ironic Italian commentary on every capture
 - No frameworks, no libraries: pure vanilla HTML/CSS/JS in a single file
+
+---
+
+## 📋 Changelog
+
+Release notes now live in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BoardFall v2.0 - A Dama Roguelike</title>
+<title>BoardFall v2.1 - A Dama Roguelike</title>
 <style>
   :root{ --light:#f0d9b5; --dark:#b58863; --gold:#f1c40f; }
   *{box-sizing:border-box; margin:0; padding:0;}
@@ -17,8 +17,9 @@
   .subtitle{font-size:.8rem; letter-spacing:3px; text-transform:uppercase; color:#d4af37; opacity:.85; margin-top:-4px;}
   .version{display:inline-block; margin-left:6px; padding:1px 7px; border:1px solid #d4af3788; border-radius:10px; font-size:.62rem; letter-spacing:1px; vertical-align:middle;}
   #status{
-    background:#00000055; padding:8px 18px; border-radius:20px; font-size:1rem;
-    border:1px solid #ffffff22; min-height:38px; display:flex; align-items:center; gap:8px;
+    background:#1d0f07; padding:9px 26px; border-radius:999px; font-size:1rem;
+    border:1px solid #d4af3755; min-height:38px; display:flex; align-items:center; gap:8px;
+    box-shadow:0 4px 14px #000a, inset 0 1px 0 #ffffff0d;
   }
   .dot{width:14px;height:14px;border-radius:50%;display:inline-block;border:2px solid #fff5;}
   /* --- scena 3D --- */
@@ -141,9 +142,11 @@
   .bpTitle{color:var(--gold); font-weight:700; margin-bottom:7px;}
   .bpRow{font-size:.8rem; line-height:1.4; color:#e8e2d4; margin-bottom:6px;}
   .bpRow b{color:#ffd97a;}
-  /* --- HUD della vita: 15 rettangolini per lato (o HP del Colosso) --- */
-  #hud{display:flex; gap:30px; justify-content:center; flex-wrap:wrap;}
-  .hp{display:flex; flex-direction:column; align-items:center; gap:6px; font-size:.88rem;}
+  /* --- HUD v2.1+: colonna Boss/pill-turno/Rossi come nel mockup --- */
+  #hud{display:flex; flex-direction:column; align-items:center; gap:8px; margin-bottom:4px;}
+  .hp{display:flex; flex-direction:column; align-items:center; gap:7px; font-size:.88rem;
+    background:#2b190d; border:1px solid #d4af3726; border-radius:10px; padding:9px 22px 11px;
+    box-shadow:0 6px 16px #0008, inset 0 1px 0 #ffffff10;}
   .pips{display:flex; gap:4px; flex-wrap:wrap; justify-content:center; max-width:94vw;}
   .pip{width:15px; height:27px; border-radius:4px;
     box-shadow:inset 0 2px 3px #ffffff55, inset 0 -3px 4px #00000066, 0 2px 5px #0009;}
@@ -244,14 +247,13 @@
 </head>
 <body>
 <h1>♛ BOARD FALL ♛</h1>
-<div class="subtitle"><span data-i18n="tagline">A Dama Roguelike</span> <span class="version">v2.0</span></div>
+<div class="subtitle"><span data-i18n="tagline">A Dama Roguelike</span> <span class="version">v2.1</span></div>
 
 <div id="hud">
-  <div class="hp red" id="hpRedBox"><span data-i18n="redTeam">🔴 Rossi</span><div class="pips" id="pipsW"></div></div>
   <div class="hp blk" id="hpBlkBox"><span id="blkLabel">⚫ Neri</span><div class="pips" id="pipsB"></div></div>
+  <div id="status"><span class="dot" style="background:#c0392b"></span><span id="statusText">Toccano i Rossi</span></div>
+  <div class="hp red" id="hpRedBox"><span data-i18n="redTeam">🔴 Rossi</span><div class="pips" id="pipsW"></div></div>
 </div>
-
-<div id="status"><span class="dot" style="background:#c0392b"></span><span id="statusText">Toccano i Rossi</span></div>
 
 <div id="chat">
   <div id="chatTitle" data-i18n="chronicle">💬 Cronaca delle mangiate</div>
@@ -266,12 +268,16 @@
 
 <div id="controls">
   <div class="ctlLabel" data-i18n="playersLbl">👥 Giocatori</div>
-  <select id="mode">
+  <select id="playerMode">
     <option value="ai-white" data-i18n="modeRed">Tu = Rossi vs Computer (Neri)</option>
     <option value="ai-black" data-i18n="modeBlack">Tu = Neri vs Computer (Rossi)</option>
     <option value="2p" data-i18n="mode2p">2 Giocatori</option>
-    <option value="boss" data-i18n="modeColossus">👹 Mini-Boss: Il Colosso</option>
-    <option value="archer" data-i18n="modeArcher">🏹 Mini-Boss: L'Arciere</option>
+  </select>
+  <div class="ctlLabel" data-i18n="bossLbl">👹 Mini-Boss</div>
+  <select id="bossModeSel">
+    <option value="none" data-i18n="modeNone">Nessuno (partita normale)</option>
+    <option value="boss" data-i18n="modeColossus">👹 Il Colosso</option>
+    <option value="archer" data-i18n="modeArcher">🏹 L'Arciere</option>
   </select>
   <button id="newGame" data-i18n="newGameBtn">🔄 Nuova partita</button>
   <button id="undo" data-i18n="undoBtn">↩️ Annulla mossa</button>
@@ -298,7 +304,7 @@
 
 <script>
 const N = 10;                 // Dama internazionale 10×10
-const MAXPIP = 15;            // rettangolini vita per lato nella modalità standard
+let BASEHP = 20;              // vita base per lato = pedine iniziali (20 in modalità standard, 12 nel Mini-Boss)
 let board, turn, selected, legalMoves, mustContinueFrom, gameOver, caps, history, lastMove;
 /* --- riquadri verdi bonus --- */
 let greens={}, shields=new Set(), greenMode=true, hpBonus={w:0,b:0};
@@ -308,7 +314,12 @@ let hunters=new Set(), hunterUsed=new Set(), traps={}, frozen=new Map(), paladin
 let piecePop=null;
 /* --- 👹 Mini-Boss: Il Colosso --- */
 let boss=null, bossHitThisTurn=false, prevBossHp=10, winText=null;
-function modeNow(){ return document.getElementById('mode').value; }
+function modeNow(){
+  const b=document.getElementById('bossModeSel').value;   // il mini-boss scelto sostituisce gli avversari umani/AI
+  if(b==='boss') return 'boss';
+  if(b==='archer') return 'archer';
+  return document.getElementById('playerMode').value;
+}
 /* 🔴 modalità boss = Colosso (2×2) o Arciere (1×1): i Rossi muovono sempre, il Nero ha HP */
 function isBoss(){ const m=modeNow(); return m==='boss'||m==='archer'; }
 
@@ -322,7 +333,9 @@ const STR = {
     blkColossus:'👹 Il Colosso', blkArcher:"🏹 L'Arciere",
     chronicle:'💬 Cronaca delle mangiate', playersLbl:'👥 Giocatori',
     modeRed:'Tu = Rossi vs Computer (Neri)', modeBlack:'Tu = Neri vs Computer (Rossi)',
-    mode2p:'2 Giocatori', modeColossus:'👹 Mini-Boss: Il Colosso', modeArcher:"🏹 Mini-Boss: L'Arciere",
+    mode2p:'2 Giocatori', bossLbl:'👹 Mini-Boss',
+    modeNone:'Nessuno (partita normale)',
+    modeColossus:'👹 Il Colosso', modeArcher:"🏹 L'Arciere",
     newGameBtn:'🔄 Nuova partita', undoBtn:'↩️ Annulla mossa', hintBtn:'💡 Suggerisci',
     tdOn:'🎲 Vista 3D: ON', tdOff:'🎲 Vista 3D: OFF',
     speedLbl:'⏱️ Velocità computer', spdFast:'Veloce ⚡', spdNormal:'Normale 🐢', spdSlow:'Lento 🧠',
@@ -340,15 +353,17 @@ const STR = {
     winRed:'🏆 Vince il team Rosso!', winBlack:'🏆 Vince il team Nero!',
     winColossus:'🏆 HAI SCONFITTO IL COLOSSO! 👑✨', winArcher:"🏆 HAI ABBATTUTO L'ARCIERE! 🏹✨",
     bossNameColossus:'il Colosso', bossNameArcher:"l'Arciere",
+    bossGenColossus:'del Colosso', bossGenArcher:"dell'Arciere",   // forme "di..." grammaticali (v2.1: "attacco di il Colosso" ✗)
     loseSwept:'💀 {b} ha spazzato via tutto: hai perso!',
     loseHP:'💀 HP a zero: hai perso contro {b}!',
     loseNoMoves:'💀 {b} ha reso ogni mossa impossibile: hai perso!',
     startGame:'La partita comincia… che vinca il più affamato! 🍽️',
-    wakeColossus:'👹 IL COLOSSO si sveglia! Abbattilo colpendolo con le pedine adiacenti… o muori provando.',
+    wakeColossus:'👹 IL COLOSSO si sveglia! Abbattilo colpendolo con le pedine adiacenti… a rischio e pericolo!',
     wakeArcher:"🏹 L'ARCIERE prende mira! Si copra o ci si muova: le sue frecce non perdonano.",
     colossusTele:'👹 Il Colosso TELEGRAFA il suo colpo! Le caselle rosse pulsanti sono in pericolo… copritevi o scappate!',
     archerTeleDiag:"🏹 L'ARCIERE TELEGRAFA un colpo DIAGONALE! Tutte le diagonali nel mirino… usciteci di mezzo!",
     archerTeleLine:"🏹 L'ARCIERE TELEGRAFA un colpo in LINEA RETTA! Righe e colonne nel mirino… movetevi!",
+    archerMoved:'🏹 L\'Arciere si riposiziona: il suo turno non è tempo perso…',
     colossusTeleStatus:' — 👹 il Colosso telegrafa…', colossusStrikeStatus:' — 👹 IL COLOSSO STA COLPENDO!',
     archerTeleStatus:" — 🏹 l'Arciere mira…",
     hitColossusKing:'👹 IL COLOSSO ha spazzato via una DAMA ♛ come se fossero briciole. Rispetto… terrorizzato.',
@@ -357,16 +372,16 @@ const STR = {
     hitArcherPiece:"🏹 FRECCIA COLPITA! 💥 L'Arciere ha abbattuto una pedina rossa a distanza. La cronaca piange, la scacchiera trema.",
     missColossus:'👹 Il Colosso colpisce il vuoto con furia… patetico. Il telegrafo era per finta?',
     missArcher:"🏹 La freccia colpisce il vuoto… l'Arciere borbotta, sprezzante.",
-    shieldAbsorbBoss:"🛡 Lo scudo ha assorbito l'attacco di {b}! Il colpo si spegne nel verde.",
-    paladinParryBoss:"⚜️ IL PALADINO PARA l'attacco di {b} con lo scudo — ma lo scudo si consuma!",
+    shieldAbsorbBoss:"🛡 Lo scudo ha assorbito l'attacco {bg}! Il colpo si spegne nel verde.",
+    paladinParryBoss:"⚜️ IL PALADINO PARA l'attacco {bg} con lo scudo — ma lo scudo si consuma!",
     trapStepBoss:'💥 SCATTO! Il Colosso calpesta una trappola per orsi: 1 danno e turno perso! 🪤',
     fPedina:[
       '{who} ha fatto fuori {pezzo}. Che fame di vincita!',
       '{who} ha inghiottito {pezzo} con fare sprezzante. Che stile.',
       "Povera {pezzo}: {who} l'ha mangiata senza neppure masticare.",
-      '{who} aggiorna il proprio conteggio: {pezzo} è sparita. Mistery.',
+      '{who} aggiorna il proprio conteggio: {pezzo} è sparita. Mistero.',
       '{who} ha trasformato {pezzo} in souvenir. Chissà che idea.',
-      "Notizia dell'ultimora: {who} ha divorato {pezzo}. Gli altri pedini guardano con invidia.",
+      "Notizia dell'ultimora: {who} ha divorato {pezzo}. Le altre pedine guardano con invidia.",
       '{who} mangia {pezzo} e finge di non averne alcun ricordo.',
       "{who} dice di non sapere dove sia {pezzo}. Con la faccia più seria."
     ],
@@ -379,13 +394,13 @@ const STR = {
     fHitColossus:[
       '⚔️ Un colpo secco sul Colosso! "ARRGH!" — borbotta lui, mentre tu fingi indifferenza.',
       '💢 Il Gigante barcolla: una pedina rossa gli ha sferrato un colpo. Che fastidio!',
-      '🗡️ "Piccole formiche mi punturano!" borbotta il Colosso dopo la tua pedata.',
+      '🗡️ "Piccole formiche mi punturano!" borbotta il Colosso dopo il tuo colpo.',
       "🩸 Scintille ovunque: un'altra pedina ha toccato il Colosso. La leggenda rosso-nera cresce."
     ],
     fHitArcher:[
       "🏹 Un colpo secco sull'Arciere! \"Tsk!\" — borbotta lui, mentre tu fingi indifferenza.",
       "💢 L'Arciere barcolla: una pedina rossa gli ha sferrato un colpo da vicino. Che umiliazione!",
-      '🗡️ "Formiche audaci!" borbotta l\'Arciere dopo la tua pedata.',
+      '🗡️ "Formiche audaci!" borbotta l\'Arciere dopo il tuo colpo.',
       "🩸 Scintille ovunque: un'altra pedina ha toccato l'Arciere. La leggenda rosso-nera cresce."
     ],
     spawnHunter:'🟫 Un riquadro marrone compare: chi lo calpesta diventa CACCIATORE!',
@@ -415,7 +430,9 @@ const STR = {
     blkColossus:'👹 The Colossus', blkArcher:'🏹 The Archer',
     chronicle:'💬 Capture chronicle', playersLbl:'👥 Players',
     modeRed:'You = Reds vs Computer (Blacks)', modeBlack:'You = Blacks vs Computer (Reds)',
-    mode2p:'2 Players', modeColossus:'👹 Mini-Boss: The Colossus', modeArcher:'🏹 Mini-Boss: The Archer',
+    mode2p:'2 Players', bossLbl:'👹 Mini-Boss',
+    modeNone:'None (standard game)',
+    modeColossus:'👹 The Colossus', modeArcher:'🏹 The Archer',
     newGameBtn:'🔄 New game', undoBtn:'↩️ Undo move', hintBtn:'💡 Hint',
     tdOn:'🎲 3D View: ON', tdOff:'🎲 3D View: OFF',
     speedLbl:'⏱️ Computer speed', spdFast:'Fast ⚡', spdNormal:'Normal 🐢', spdSlow:'Slow 🧠',
@@ -433,6 +450,7 @@ const STR = {
     winRed:'🏆 Red Team wins!', winBlack:'🏆 Black Team wins!',
     winColossus:'🏆 YOU DEFEATED THE COLOSSUS! 👑✨', winArcher:'🏆 YOU TOPPLED THE ARCHER! 🏹✨',
     bossNameColossus:'the Colossus', bossNameArcher:'the Archer',
+    bossGenColossus:"of the Colossus", bossGenArcher:"of the Archer",   // v2.1: same genitive fix as IT
     loseSwept:'💀 {b} swept everything away: you lose!',
     loseHP:'💀 Out of HP: you lost against {b}!',
     loseNoMoves:'💀 {b} left you without a single move: you lose!',
@@ -442,6 +460,7 @@ const STR = {
     colossusTele:'👹 The Colossus TELEGRAPHS its strike! The pulsing red squares are in danger… cover up or run!',
     archerTeleDiag:"🏹 THE ARCHER TELEGRAPHS a DIAGONAL volley! Every diagonal is in his sights… get off them!",
     archerTeleLine:"🏹 THE ARCHER TELEGRAPHS a STRAIGHT shot! Rows and columns are in his sights… move!",
+    archerMoved:'🏹 The Archer repositions: his turn is not wasted time…',
     colossusTeleStatus:' — 👹 the Colossus telegraphs…', colossusStrikeStatus:' — 👹 THE COLOSSUS IS STRIKING!',
     archerTeleStatus:' — 🏹 the Archer is aiming…',
     hitColossusKing:'👹 THE COLOSSUS swatted a QUEEN ♛ away like crumbs. Respect… and terror.',
@@ -450,8 +469,8 @@ const STR = {
     hitArcherPiece:"🏹 ARROW HIT! 💥 The Archer shot down a red piece from a distance. The chronicle weeps, the board trembles.",
     missColossus:'👹 The Colossus furiously strikes empty air… pathetic. Was the telegraph a fake?',
     missArcher:"🏹 The arrow hits empty air… the Archer grumbles, scornful.",
-    shieldAbsorbBoss:"🛡 The shield absorbed {b}'s attack! The blow fizzles out in green.",
-    paladinParryBoss:"⚜️ THE PALADIN PARRIES {b}'s attack with his shield — but the shield is spent!",
+    shieldAbsorbBoss:"🛡 The shield absorbed the attack {bg}! The blow fizzles out in green.",
+    paladinParryBoss:"⚜️ THE PALADIN PARRIES the attack {bg} with his shield — but the shield is spent!",
     trapStepBoss:'💥 SNAP! The Colossus steps on a bear trap: 1 damage and the turn is lost! 🪤',
     fPedina:[
       '{who} took out {pezzo}. What a hunger to win!',
@@ -561,9 +580,9 @@ function init(){
     // 👹 setup Mini-Boss: 12 pedine rosse in basso (righe 7-9), il Colosso 2×2 in alto
     for(const r of [7,8,9]) for(let c=1;c<=8;c++) if((r+c)%2===1) board[r][c]='w';
     if(modeNow()==='archer'){
-      /* 🏹 L'Arciere: pedina 1×1 fissa a metà campo, attacca a turni alternati
-         (diagonale / linea retta) con telegrafo sempre visibile */
-      boss = { kind:'archer', r:2, c:5, hp:8, maxHp:8, nextAttack:null, pattern:'diag' };
+      /* 🏹 L'Arciere: pedina 1×1 MOBILE a metà campo — ciclo sposta/telegrafa/spara
+         (salvi diagonale ↔ linea retta) con telegrafo sempre visibile */
+      boss = { kind:'archer', r:2, c:5, hp:8, maxHp:8, nextAttack:null, pattern:'diag', phase:'move' };
     } else {
       boss = { kind:'colossus', r:1, c:4, hp:10, maxHp:10, cooldown:2, nextAttack:null, dir:1 };
     }
@@ -574,13 +593,14 @@ function init(){
   }
   turn='w'; selected=null; legalMoves=[]; mustContinueFrom=null; gameOver=false; winText=null;
   caps={w:0,b:0}; history=[]; lastMove=null;
+  BASEHP = bossMode ? 12 : 20;   // ❤️ la vita HUD coincide ORA con le pedine realmente in gioco (bug v2.0: era fissa a 15)
   greens={}; shields=new Set(); hpBonus={w:0,b:0};
   hunters=new Set(); hunterUsed=new Set(); traps={}; frozen=new Map(); paladins={}; trapMode=null;
-  bossHitThisTurn=false; prevBossHp = boss ? boss.hp : MAXPIP;
+  bossHitThisTurn=false; prevBossHp = boss ? boss.hp : BASEHP;
   // HUD: nel Mini-Boss i Neri diventano il Colosso (pips neri dedicati)
   setBlkLabel();
   buildPips();
-  prevHp={w:MAXPIP, b:MAXPIP};
+  prevHp={w:BASEHP, b:BASEHP};
   const log=document.getElementById('chatLog');
   if(log){ log.innerHTML='';
     const w=document.createElement('div'); w.className='chatMsg';
@@ -646,6 +666,10 @@ function applyPiece(mv){
    Il colore dipende da chi mangia (rosso → #e74c3c, nero → azzurro). Un timer condiviso
    evita che il timeout di una luce precedente spenga quella successiva (o viceversa). */
 let lightTimer=null;
+function clearCaptureLights(){   // v2.1: spegne subito la luce cattura residua del turno prima
+  if(lightTimer){ clearTimeout(lightTimer); lightTimer=null; }
+  boardEl.classList.remove('litRed','litDark');
+}
 function captureLight(captorColor){
   const cls = captorColor==='w' ? ['red','litRed'] : ['dark','litDark'];
   const fl=document.getElementById('flash');
@@ -680,6 +704,7 @@ function doMove(mv){
     absorbed=true;
     chatSys(T('shieldAbsorb'));
   }
+  if(mv.cr===undefined) clearCaptureLights();   // 🔴 v2.1: mossa semplice → spegne la luce rossa/azzurra residua di un turno prima (bug: pedina nera che si muoveva "accendeva" il rosso)
   if(mv.cr!==undefined && !absorbed){
     const victimKing = isKing(board[mv.cr][mv.cc]); // info prima della rimozione
     board[mv.cr][mv.cc]=null;
@@ -744,11 +769,11 @@ function damageBoss(n){
   const bp=document.querySelector('.bossPiece');
   if(bp){ bp.classList.remove('hit'); void bp.offsetWidth; bp.classList.add('hit'); }
   shakeBox('hpBlkBox');
-  if(boss.hp<=0){ winText = boss.kind==='archer' ? T('winArcher') : T('winColossus'); gameOver=true; }
+  if(boss.hp<=0){ winText = boss.kind==='archer' ? T('winArcher') : T('winColossus'); gameOver=true; render(); updateStatus('end'); } // v2.1: ridisegna subito — la pedina scompare dalla scacchiera
 }
 function bossAct(){
   if(!boss||gameOver) return;
-  if(boss.kind==='archer'){ archerAct(); return; }   // 🏹 l'Arciere non marcia: spara e telegrafa
+  if(boss.kind==='archer'){ archerAct(); return; }   // 🏹 v2.1: l'Arciere si muove, telegrafa e spara a turni alternati
   boss.cooldown--;
   if(boss.hp<=0) return;
   if(boss.cooldown===1){ telegraphBoss(); return; }   // turno di avvertimento
@@ -809,13 +834,13 @@ function executeBossAttack(){
       const k=r+','+c;
       if(shields.has(k)){                              // 🛡 scudo: assorbe il colpo
         shields.delete(k);
-        chatSys(T('shieldAbsorbBoss',{b:T('bossNameColossus')}));
+        chatSys(T('shieldAbsorbBoss',{bg:T('bossGenColossus')}));
         continue;
       }
       const vp=paladins[k];                            // ⚜️ paladino: para solo dal lato dello scudo
       if(vp&&((c<boss.c&&vp==='R')||(c>boss.c&&vp==='L'))){
         delete paladins[k];
-        chatSys(T('paladinParryBoss',{b:T('bossNameColossus')}));
+        chatSys(T('paladinParryBoss',{bg:T('bossGenColossus')}));
         continue;
       }
       // travolto: la pedina rossa viene eliminata (come una mangiata)
@@ -831,10 +856,38 @@ function executeBossAttack(){
 }
 
 /* ---------- 🏹 L'Arciere: mechaniche ---------- */
-/* Pedina 1×1 fissa a metà campo. Ogni turno spara lungo le caselle telegrafate,
-   alternando i due pattern: DIAGONTI (una X attraverso la scacchiera) e
-   LINEA RETTA (riga + colonna). Gittata per raggio regolabile qui sotto. */
+/* Pedina 1×1 MOBILE (v2.1): il suo turno è un ciclo di tre fasi, una azione per turno:
+   1) SI RIPPOSIZIONA — fino a 2 passi verso la pedina rossa più vicina (non può restare in attesa!)
+   2) TELEGRAFA il mirino del prossimo colpo (diagonale a X oppure linea retta, gittata ARCHER_RANGE)
+   3) SPARA lungo le caselle telegrafate, poi il ciclo ricomincia da una posizione nuova. */
 const ARCHER_RANGE = 3;
+function archerMove(){
+  // pedina rossa più vicina (distanza di Chebyshev) come meta del riposizionamento
+  let best=null, bd=1e9;
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){
+    if(board[r][c]&&pieceColor(board[r][c])==='w'){
+      const d=Math.max(Math.abs(r-boss.r),Math.abs(c-boss.c));
+      if(d<bd){bd=d;best=[r,c];}
+    }
+  }
+  const dirs=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]].sort(()=>Math.random()-.5);
+  for(let step=0; step<2; step++){
+    let moved=false;
+    for(const [dr,dc] of dirs){          // preferisce i passi che ACCORCIANO la distanza
+      const r=boss.r+dr, c=boss.c+dc;
+      if(!inB(r,c)||board[r][c]) continue;
+      if(best&&Math.max(Math.abs(best[0]-r),Math.abs(best[1]-c))>=bd) continue;
+      boss.r=r; boss.c=c; bd=Math.max(Math.abs(best[0]-r),Math.abs(best[1]-c)); moved=true; break;
+    }
+    if(!moved&&best){                    // nessun passo utile verso il bersaglio: prova un passo libero qualunque
+      for(const [dr,dc] of dirs){
+        const r=boss.r+dr, c=boss.c+dc;
+        if(inB(r,c)&&!board[r][c]){ boss.r=r; boss.c=c; moved=true; break; }
+      }
+    }
+    if(!moved) break;
+  }
+}
 function archerTelegraph(){
   const dirs = boss.pattern==='diag' ? [[-1,-1],[-1,1],[1,-1],[1,1]] : [[-1,0],[1,0],[0,-1],[0,1]];
   const cells=[];
@@ -849,10 +902,12 @@ function archerTelegraph(){
   chatSys(boss.pattern==='diag' ? T('archerTeleDiag') : T('archerTeleLine'));
 }
 function archerAct(){
-  if(!boss.nextAttack){ archerTelegraph(); return; }   // primo turno: solo avvertimento, non spara
-  const cells=boss.nextAttack;
+  const ph = boss.phase || 'move';       // v2.1: una azione per turno (sposta → telegrafa → spara)
+  if(ph==='move'){ archerMove(); chatSys(T('archerMoved')); boss.phase='tele'; return; }
+  if(ph==='tele'){ archerTelegraph(); boss.phase='fire'; return; }
+  /* fase 'fire': salva lungo le caselle telegrafate nel turno precedente */
+  const cells=boss.nextAttack||[];
   boss.nextAttack=null;
-  const bname=T('bossNameArcher');
   let hitAny=false;
   for(const [r,c] of cells){
     if(!inB(r,c)) continue;
@@ -862,13 +917,13 @@ function archerAct(){
     const k=r+','+c;
     if(shields.has(k)){                              // 🛡 scudo: assorbe la freccia
       shields.delete(k);
-      chatSys(T('shieldAbsorbBoss',{b:bname}));
+      chatSys(T('shieldAbsorbBoss',{bg:T('bossGenArcher')}));
       continue;
     }
     const vp=paladins[k];                            // ⚜️ il paladino para solo dal lato dello scudo
     if(vp&&((c<boss.c&&vp==='R')||(c>boss.c&&vp==='L'))){
       delete paladins[k];
-      chatSys(T('paladinParryBoss',{b:bname}));
+      chatSys(T('paladinParryBoss',{bg:T('bossGenArcher')}));
       continue;
     }
     const victimKing=isKing(p);
@@ -878,9 +933,9 @@ function archerAct(){
     chatSys(victimKing ? T('hitArcherKing') : T('hitArcherPiece'));
   }
   if(!hitAny) chatSys(T('missArcher'));
-  /* alterna il pattern per il colpo successivo e telegrafa subito il nuovo mirino */
-  boss.pattern = boss.pattern==='diag' ? 'straight' : 'diag';
-  archerTelegraph();
+  /* v2.1: pattern IMPREVEDICIBILE — estrazione a sorte fra i due, anche lo stesso due volte di fila */
+  boss.pattern = Math.random()<0.5 ? 'diag' : 'straight';
+  boss.phase='move';
 }
 
 /* --- riquadri verdi: comparsa ed effetti --- */
@@ -903,12 +958,13 @@ function emptyDarkSquares(){
   return out;
 }
 function greenConditionMet(){
-  const hpW=MAXPIP-caps.b+hpBonus.w;   // anche la vita extra dei bonus conta
+  const hpW=BASEHP-caps.b+hpBonus.w;   // anche la vita extra dei bonus conta
+  const half=Math.ceil(BASEHP/2);   // "metà vita" relativa alle pedine realmente iniziali (v2.1)
   if(boss){
-    if(hpW<=8) return true;                           // metà vita o meno
+    if(hpW<=half) return true;
   } else {
-    const hpB=MAXPIP-caps.w+hpBonus.b;
-    if(hpW<=8 || hpB<=8) return true;                // metà vita o meno
+    const hpB=BASEHP-caps.w+hpBonus.b;
+    if(hpW<=half || hpB<=half) return true;            // metà vita o meno
   }
   let pieces=0;
   for(let r=0;r<N;r++)for(let c=0;c<N;c++) if(board[r][c]) pieces++;
@@ -1047,7 +1103,7 @@ function bossEndTurn(){
     winText=T('loseSwept',{b:bname}); gameOver=true;
     render(); updateStatus('end'); return;
   }
-  if(MAXPIP-caps.b+hpBonus.w<=0){
+  if(BASEHP-caps.b+hpBonus.w<=0){
     winText=T('loseHP',{b:bname}); gameOver=true;
     render(); updateStatus('end'); return;
   }
@@ -1063,8 +1119,8 @@ function bossEndTurn(){
 }
 
 function aiSide(){
-  const mode=document.getElementById('mode').value;
-  return mode==='ai-white'?'b':(mode==='ai-black'?'w':null);
+  const m=modeNow();
+  return m==='ai-white'?'b':(m==='ai-black'?'w':null);
 }
 
 /* ---------- AI ---------- */
@@ -1189,7 +1245,7 @@ function undo(){
   // 👹 il Colosso torna com'era: posizione, HP, telegrafo e colpi del turno
   boss = s.boss ? {...s.boss, dir:s.boss.dir||1, nextAttack:s.boss.nextAttack?[...s.boss.nextAttack]:null} : null;
   bossHitThisTurn=!!s.bossHit;
-  prevBossHp = boss ? boss.hp : MAXPIP;
+  prevBossHp = boss ? boss.hp : BASEHP;
   winText=null;
   selected=null; legalMoves=[];
   gameOver=false;
@@ -1272,7 +1328,7 @@ function render(){
     boardEl.appendChild(sq);
   }
   // 👹🏹 il boss: overlay sulla griglia — Colosso 2×2 con corona, Arciere 1×1 con arco
-  if(boss){
+  if(boss && boss.hp>0){   // v2.1: a zero HP il boss SPARISCE dalla scacchiera 🎉
     const el=document.createElement('div');
     const isArch = boss.kind==='archer';
     el.className='bossPiece'+(isArch?' archer':'');
@@ -1316,17 +1372,17 @@ function render(){
 }
 
 /* --- HUD della vita: 15 rettangolini per lato (-1 per pedina persa), HP del Colosso al posto dei Neri --- */
-let prevHp={w:MAXPIP,b:MAXPIP};
+let prevHp={w:BASEHP,b:BASEHP};
 function buildPips(){
   const boxW=document.getElementById('pipsW'); boxW.innerHTML='';
-  for(let i=0;i<MAXPIP;i++){
+  for(let i=0;i<BASEHP;i++){
     const p=document.createElement('div');
     p.className='pip red';
     boxW.appendChild(p);
   }
   const boxB=document.getElementById('pipsB'); boxB.innerHTML='';
   const bossMode=isBoss();
-  const total=bossMode?(boss?boss.maxHp:10):MAXPIP;
+  const total=bossMode?(boss?boss.maxHp:10):BASEHP;
   for(let i=0;i<total;i++){
     const p=document.createElement('div');
     p.className='pip '+(bossMode?'boss':'blk');
@@ -1340,7 +1396,7 @@ function fitPips(id,total,cls){
   while(box.children.length<total){
     const i=box.children.length;
     const p=document.createElement('div');
-    p.className='pip '+cls+(i>=MAXPIP?' bonus':'');
+    p.className='pip '+cls+(i>=BASEHP?' bonus':'');
     box.appendChild(p);
   }
 }
@@ -1374,10 +1430,10 @@ function setSidePips(id, hp, oldHp, total){
 }
 function updateHUD(){
   // 🐛 fix "HP non si aggiornano": la vita extra dei riquadri bonus non viene più troncata
-  // a MAXPIP (il clamp nascondeva le perdite successive). Oltre 15 compaiono pip dorati.
-  const totW=MAXPIP+Math.max(0,hpBonus.w);
+  // a BASEHP (il clamp nascondeva le perdite successive). Oltre 15 compaiono pip dorati.
+  const totW=BASEHP+Math.max(0,hpBonus.w);
   fitPips('pipsW',totW,'red');
-  const hpW=Math.max(0,MAXPIP-caps.b+hpBonus.w);
+  const hpW=Math.max(0,BASEHP-caps.b+hpBonus.w);
   setSidePips('pipsW',hpW,prevHp.w,totW);
   if(hpW<prevHp.w) shakeBox('hpRedBox');
   prevHp={w:hpW,b:prevHp.b};
@@ -1389,9 +1445,9 @@ function updateHUD(){
     if(bhp<prevBossHp) shakeBox('hpBlkBox');
     prevBossHp=bhp;
   } else {
-    const totB=MAXPIP+Math.max(0,hpBonus.b);
+    const totB=BASEHP+Math.max(0,hpBonus.b);
     fitPips('pipsB',totB,'blk');
-    const hpB=Math.max(0,MAXPIP-caps.w+hpBonus.b);
+    const hpB=Math.max(0,BASEHP-caps.w+hpBonus.b);
     setSidePips('pipsB',hpB,prevHp.b,totB);
     if(hpB<prevHp.b) shakeBox('hpBlkBox');
     prevHp.b=hpB;
@@ -1454,7 +1510,8 @@ document.getElementById('greenBtn').addEventListener('click',()=>{
   document.getElementById('greenBtn').textContent = greenMode?T('bonusOn'):T('bonusOff');
   render(); updateStatus();
 });
-document.getElementById('mode').addEventListener('change',init);
+document.getElementById('playerMode').addEventListener('change',init);
+document.getElementById('bossModeSel').addEventListener('change',init);
 /* 🌍 cambio lingua ITA / ENG */
 document.getElementById('langBtn').addEventListener('click',()=>{
   LANG = LANG==='it' ? 'en' : 'it';
