@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BoardFall - A Dama Roguelike</title>
+<title>BoardFall v1.1 - A Dama Roguelike</title>
 <style>
   :root{ --light:#f0d9b5; --dark:#b58863; --gold:#f1c40f; }
   *{box-sizing:border-box; margin:0; padding:0;}
@@ -15,6 +15,7 @@
   }
   h1{font-size:1.5rem; letter-spacing:2px; text-shadow:0 2px 4px #000;}
   .subtitle{font-size:.8rem; letter-spacing:3px; text-transform:uppercase; color:#d4af37; opacity:.85; margin-top:-4px;}
+  .version{display:inline-block; margin-left:6px; padding:1px 7px; border:1px solid #d4af3788; border-radius:10px; font-size:.62rem; letter-spacing:1px; vertical-align:middle;}
   #status{
     background:#00000055; padding:8px 18px; border-radius:20px; font-size:1rem;
     border:1px solid #ffffff22; min-height:38px; display:flex; align-items:center; gap:8px;
@@ -63,6 +64,8 @@
   .sq.hl-move::after, .sq.hl-cap::after{ content:''; position:absolute; inset:0; pointer-events:none; }
   .sq.hl-move::after{box-shadow:inset 0 0 0 4px var(--gold);}
   .sq.hl-cap::after{box-shadow:inset 0 0 0 4px #e74c3c;}
+  /* 🔵 HOTFIX v1.1: gli anelli di cattura seguono il turno — azzurri per i Neri, non sempre rossi */
+  #board.turnB .sq.hl-cap::after{box-shadow:inset 0 0 0 4px #5dade2;}
   .sq.sel{box-shadow:inset 0 0 0 4px #2ecc71;}
   .sq.last::before{content:''; position:absolute; inset:0; background:#f1c40f26; pointer-events:none;}
   .sq.hint::before{content:''; position:absolute; inset:0; background:#2ecc7155; pointer-events:none; animation:hintPulse 1.4s ease;}
@@ -229,7 +232,7 @@
 </head>
 <body>
 <h1>♛ BOARD FALL ♛</h1>
-<div class="subtitle">A Dama Roguelike</div>
+<div class="subtitle">A Dama Roguelike <span class="version">v1.1</span></div>
 
 <div id="hud">
   <div class="hp red" id="hpRedBox"><span>🔴 Rossi</span><div class="pips" id="pipsW"></div></div>
@@ -261,6 +264,12 @@
   <button id="undo">↩️ Annulla mossa</button>
   <button id="hintBtn">💡 Suggerisci</button>
   <button id="tdBtn">🎲 Vista 3D: ON</button>
+  <div class="ctlLabel">⏱️ Velocità computer</div>
+  <select id="aiSpeed">
+    <option value="250">Veloce ⚡</option>
+    <option value="1100" selected>Normale 🐢</option>
+    <option value="2400">Lento 🧠</option>
+  </select>
   <div class="bonusWrap">
     <button id="greenBtn">🌿 Riquadri bonus: ON</button>
     <div class="bonusPanel">
@@ -414,6 +423,21 @@ function applyPiece(mv){
   board[mv.r][mv.c]=p;
 }
 
+/* 💡 luce alla cattura: un unico punto di verità per flash, proiezione e riflesso.
+   Il colore dipende da chi mangia (rosso → #e74c3c, nero → azzurro). Un timer condiviso
+   evita che il timeout di una luce precedente spenga quella successiva (o viceversa). */
+let lightTimer=null;
+function captureLight(captorColor){
+  const cls = captorColor==='w' ? ['red','litRed'] : ['dark','litDark'];
+  const fl=document.getElementById('flash');
+  const cast=document.getElementById('cast');
+  fl.classList.remove('red','dark'); void fl.offsetWidth; fl.classList.add(cls[0]);
+  cast.classList.remove('red','dark'); void cast.offsetWidth; cast.classList.add(cls[0]);
+  boardEl.classList.remove('litRed','litDark'); void boardEl.offsetWidth; boardEl.classList.add(cls[1]);
+  if(lightTimer) clearTimeout(lightTimer);
+  lightTimer=setTimeout(()=>{ boardEl.classList.remove('litRed','litDark'); lightTimer=null; },1400);
+}
+
 function doMove(mv){
   history.push(JSON.stringify({board,turn,caps,mustContinueFrom,selected,legalMoves,lastMove,greens,shields:[...shields],hpBonus,hunters:[...hunters],hunterUsed:[...hunterUsed],traps,frozen:[...frozen.entries()],paladins,boss:boss?{...boss,nextAttack:boss.nextAttack?[...boss.nextAttack]:null}:null,bossHit:bossHitThisTurn}));
   lastMove={from:mv.from,to:[mv.r,mv.c]};
@@ -442,24 +466,18 @@ function doMove(mv){
     board[mv.cr][mv.cc]=null;
     const captor=pieceColor(board[mv.r][mv.c]);
     caps[captor]++;
-    // flash del bordo nel colore di chi mangia (rosso → rosso, nero → azzurro)
-    const fl=document.getElementById('flash');
-    fl.classList.remove('red','dark'); void fl.offsetWidth;
-    fl.classList.add(captor==='w'?'red':'dark');
-    // proiezione di luce dal bordo + riflesso sulle pedine
-    const cast=document.getElementById('cast');
-    cast.classList.remove('red','dark'); void cast.offsetWidth;
-    cast.classList.add(captor==='w'?'red':'dark');
-    boardEl.classList.remove('litRed','litDark'); void boardEl.offsetWidth;
-    boardEl.classList.add(captor==='w'?'litRed':'litDark');
-    setTimeout(()=>boardEl.classList.remove('litRed','litDark'),1400);
-    const more = movesFor(mv.r,mv.c).caps;
+    captureLight(captor);   // flash + proiezione + riflesso nel colore di chi mangia
+    // 🪤 HOTFIX v1.1: la trappola scatta PRIMA di calcolare eventuali catene —
+    // se scatta, la combo si interrompe qui (prima era dopo: la pedina mangiava
+    // tutta la catena e si bloccava solo alla fine).
+    trapCheck(mv.r,mv.c);
+    const fzNow = frozen.has(mv.r+','+mv.c);
+    const more = fzNow ? [] : movesFor(mv.r,mv.c).caps;
     chatMsg(captor, victimKing, more.length>0);
     if(more.length){
       mustContinueFrom={r:mv.r,c:mv.c};
       selected={r:mv.r,c:mv.c};
       legalMoves=more.map(x=>({...x,from:[mv.r,mv.c]}));
-      trapCheck(mv.r,mv.c);
       greenLanding(mv.r,mv.c);
       bossTouch(mv);                       // 👹 anche le catture in catena colpiscono il Colosso
       render(); updateStatus();
@@ -501,14 +519,10 @@ function damageBoss(n){
   if(!boss) return;
   boss.hp=Math.max(0,boss.hp-n);
   // flash di luce cremisi + riflesso sulle pedine, come una cattura
-  const cast=document.getElementById('cast');
-  cast.classList.remove('red','dark'); void cast.offsetWidth; cast.classList.add('red');
-  boardEl.classList.remove('litRed','litDark'); void boardEl.offsetWidth;
-  boardEl.classList.add('litRed');
+  captureLight('w');   // rosso: il Colosso è un lato "nero" e subisce danno
   // il Colosso si illumina come le pedine quando riceve danno
   const bp=document.querySelector('.bossPiece');
   if(bp){ bp.classList.remove('hit'); void bp.offsetWidth; bp.classList.add('hit'); }
-  setTimeout(()=>boardEl.classList.remove('litRed','litDark'),1400);
   shakeBox('hpBlkBox');
   if(boss.hp<=0){ winText='🏆 HAI SCONFITTO IL COLOSSO! 👑✨'; gameOver=true; }
 }
@@ -587,13 +601,7 @@ function executeBossAttack(){
       const victimKing=isKing(p);
       board[r][c]=null;
       caps.b++;
-      const fl=document.getElementById('flash');
-      fl.classList.remove('red','dark'); void fl.offsetWidth; fl.classList.add('red');
-      const cast=document.getElementById('cast');
-      cast.classList.remove('red','dark'); void cast.offsetWidth; cast.classList.add('red');
-      boardEl.classList.remove('litRed','litDark'); void boardEl.offsetWidth;
-      boardEl.classList.add('litRed');
-      setTimeout(()=>boardEl.classList.remove('litRed','litDark'),1400);
+      captureLight('w');   // il Colosso colpisce i Rossi: luce rossa
       chatSys(victimKing
         ? '👹 IL COLOSSO ha spazzato via una DAMA ♛ come fosse briciole. Rispetto… terrorizzato.'
         : '👹 IL COLOSSO HA CALPESTATO una pedina rossa! 💥 La cronaca piange, la scacchiera trema.');
@@ -838,6 +846,12 @@ function pickBestMove(list){
   return best||list[0];
 }
 
+/* ⏱️ delay della CPU: regolabile dal selettore nel pannello (default 1100ms) */
+function aiDelay(){
+  const el=document.getElementById('aiSpeed');
+  return el ? (+el.value||1100) : 1100;
+}
+
 function maybeAI(){
   const side=aiSide();
   if(gameOver||!side||turn!==side) return;
@@ -846,13 +860,13 @@ function maybeAI(){
     if(gameOver) return;
     const {moves,caps}=allMoves(turn);
     doMove(pickBestMove(caps.length?caps:moves));
-  },350);
+  },aiDelay());
 }
 
 function maybeAIChain(){
   const side=aiSide();
   if(gameOver||!side||turn!==side||!mustContinueFrom) return;
-  setTimeout(()=>{ if(!gameOver&&mustContinueFrom) doMove(pickBestMove(legalMoves)); },350);
+  setTimeout(()=>{ if(!gameOver&&mustContinueFrom) doMove(pickBestMove(legalMoves)); },aiDelay());
 }
 
 /* ---------- interazione ---------- */
@@ -917,6 +931,8 @@ function undo(){
 /* ---------- render ---------- */
 function render(){
   boardEl.innerHTML='';
+  // 🔵 HOTFIX v1.1: classe di turno per colorare gli anelli di cattura (rossi/azzurri)
+  boardEl.classList.toggle('turnB', turn==='b');
   const selMoves = mustContinueFrom ? legalMoves
     : (selected ? legalMoves.filter(m=>m.from[0]===selected.r&&m.from[1]===selected.c) : []);
   for(let r=0;r<N;r++)for(let c=0;c<N;c++){
