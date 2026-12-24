@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BoardFall v1.1 - A Dama Roguelike</title>
+<title>BoardFall v2.0 - A Dama Roguelike</title>
 <style>
   :root{ --light:#f0d9b5; --dark:#b58863; --gold:#f1c40f; }
   *{box-sizing:border-box; margin:0; padding:0;}
@@ -228,21 +228,33 @@
   .chatMsg.b{border-left-color:#5dade2;}
   @keyframes msgIn{from{opacity:0; transform:translateX(-14px);}to{opacity:1; transform:none;}}
   @media (max-width:1020px){ #chat{display:none;} }
+  /* --- v2.0: bandierine lingua, badge "!" cattura, Arciere --- */
+  .flag{font-size:.95em; vertical-align:-1px;}
+  .capBadge{
+    position:absolute; top:0; right:0; z-index:6; pointer-events:none;
+    font-weight:900; font-size:clamp(12px,2vw,20px); line-height:1; color:#fff;
+    background:radial-gradient(circle at 35% 30%, #ffd76a, #e67e22);
+    border:2px solid #fff; border-radius:50%;
+    width:1.4em; height:1.4em; display:flex; align-items:center; justify-content:center;
+    box-shadow:0 2px 6px #000a; animation:capPulse 1s ease-in-out infinite;
+  }
+  @keyframes capPulse{0%,100%{transform:scale(1);}50%{transform:scale(1.18);}}
+  .bossPiece.archer{border-radius:50%;}
 </style>
 </head>
 <body>
 <h1>♛ BOARD FALL ♛</h1>
-<div class="subtitle">A Dama Roguelike <span class="version">v1.1</span></div>
+<div class="subtitle"><span data-i18n="tagline">A Dama Roguelike</span> <span class="version">v2.0</span></div>
 
 <div id="hud">
-  <div class="hp red" id="hpRedBox"><span>🔴 Rossi</span><div class="pips" id="pipsW"></div></div>
+  <div class="hp red" id="hpRedBox"><span data-i18n="redTeam">🔴 Rossi</span><div class="pips" id="pipsW"></div></div>
   <div class="hp blk" id="hpBlkBox"><span id="blkLabel">⚫ Neri</span><div class="pips" id="pipsB"></div></div>
 </div>
 
 <div id="status"><span class="dot" style="background:#c0392b"></span><span id="statusText">Toccano i Rossi</span></div>
 
 <div id="chat">
-  <div id="chatTitle">💬 Cronaca delle mangiate</div>
+  <div id="chatTitle" data-i18n="chronicle">💬 Cronaca delle mangiate</div>
   <div id="chatLog"></div>
 </div>
 
@@ -253,31 +265,33 @@
 </div></div>
 
 <div id="controls">
-  <div class="ctlLabel">👥 Giocatori</div>
+  <div class="ctlLabel" data-i18n="playersLbl">👥 Giocatori</div>
   <select id="mode">
-    <option value="ai-white">Tu = Rossi vs Computer (Neri)</option>
-    <option value="ai-black">Tu = Neri vs Computer (Rossi)</option>
-    <option value="2p">2 Giocatori</option>
-    <option value="boss">👹 Mini-Boss: Il Colosso</option>
+    <option value="ai-white" data-i18n="modeRed">Tu = Rossi vs Computer (Neri)</option>
+    <option value="ai-black" data-i18n="modeBlack">Tu = Neri vs Computer (Rossi)</option>
+    <option value="2p" data-i18n="mode2p">2 Giocatori</option>
+    <option value="boss" data-i18n="modeColossus">👹 Mini-Boss: Il Colosso</option>
+    <option value="archer" data-i18n="modeArcher">🏹 Mini-Boss: L'Arciere</option>
   </select>
-  <button id="newGame">🔄 Nuova partita</button>
-  <button id="undo">↩️ Annulla mossa</button>
-  <button id="hintBtn">💡 Suggerisci</button>
+  <button id="newGame" data-i18n="newGameBtn">🔄 Nuova partita</button>
+  <button id="undo" data-i18n="undoBtn">↩️ Annulla mossa</button>
+  <button id="hintBtn" data-i18n="hintBtn">💡 Suggerisci</button>
   <button id="tdBtn">🎲 Vista 3D: ON</button>
-  <div class="ctlLabel">⏱️ Velocità computer</div>
+  <div class="ctlLabel" data-i18n="speedLbl">⏱️ Velocità computer</div>
   <select id="aiSpeed">
-    <option value="250">Veloce ⚡</option>
-    <option value="1100" selected>Normale 🐢</option>
-    <option value="2400">Lento 🧠</option>
+    <option value="250" data-i18n="spdFast">Veloce ⚡</option>
+    <option value="1100" selected data-i18n="spdNormal">Normale 🐢</option>
+    <option value="2400" data-i18n="spdSlow">Lento 🧠</option>
   </select>
+  <button id="langBtn" title="ITA / ENG"><span class="flag">🇮🇹</span> ITA · <span class="flag">🇬🇧</span> ENG</button>
   <div class="bonusWrap">
-    <button id="greenBtn">🌿 Riquadri bonus: ON</button>
+    <button id="greenBtn" data-i18n="bonusOn">🌿 Riquadri bonus: ON</button>
     <div class="bonusPanel">
-      <div class="bpTitle">🌿 I riquadri bonus</div>
-      <div class="bpRow">🛡 <b>Scudo</b> — assorbe il prossimo attacco subito dalla pedina che lo calpesta, poi si spegne.</div>
-      <div class="bpRow">✨ <b>Vita / Rinascita</b> — una nuova pedina alleata entra in gioco: +1 HP (pip dorato in più nell'HUD!).</div>
-      <div class="bpRow">🎯 <b>Cacciatore</b> — clicca la sua pedina e usa "🪤 Posa trappola" sopra di essa: una trappola visibile che blocca il nemico 2 turni.</div>
-      <div class="bpRow">⚜️ <b>Paladino</b> — scudo solo da SINISTRA o DESTRA: non mangia ma fa muro. Click sulla pedina per ruotare lo scudo (consuma il turno).</div>
+      <div class="bpTitle" data-i18n="bpTitle">🌿 I riquadri bonus</div>
+      <div class="bpRow" data-i18n-html="bpShield">🛡 <b>Scudo</b> — assorbe il prossimo attacco subito dalla pedina che lo calpesta, poi si spegne.</div>
+      <div class="bpRow" data-i18n-html="bpLife">✨ <b>Vita / Rinascita</b> — una nuova pedina alleata entra in gioco: +1 HP (pip dorato in più nell'HUD!).</div>
+      <div class="bpRow" data-i18n-html="bpHunter">🎯 <b>Cacciatore</b> — clicca la sua pedina e usa "🪤 Posa trappola" sopra di essa: una trappola visibile che blocca il nemico 2 turni.</div>
+      <div class="bpRow" data-i18n-html="bpPaladin">⚜️ <b>Paladino</b> — scudo solo da SINISTRA o DESTRA: non mangia ma fa muro. Click sulla pedina per ruotare lo scudo (consuma il turno).</div>
     </div>
   </div>
 </div>
@@ -294,38 +308,215 @@ let hunters=new Set(), hunterUsed=new Set(), traps={}, frozen=new Map(), paladin
 let piecePop=null;
 /* --- 👹 Mini-Boss: Il Colosso --- */
 let boss=null, bossHitThisTurn=false, prevBossHp=10, winText=null;
-function isBoss(){ return document.getElementById('mode').value==='boss'; }
+function modeNow(){ return document.getElementById('mode').value; }
+/* 🔴 modalità boss = Colosso (2×2) o Arciere (1×1): i Rossi muovono sempre, il Nero ha HP */
+function isBoss(){ const m=modeNow(); return m==='boss'||m==='archer'; }
+
+/* ---------- 🌍 i18n: lingua ITA / ENG ---------- */
+let LANG = 'it';
+try{ if(localStorage.getItem('bf-lang')==='en') LANG='en'; }catch(e){}
+
+const STR = {
+  it: {
+    tagline:'A Dama Roguelike', redTeam:'🔴 Rossi', blk:'⚫ Neri',
+    blkColossus:'👹 Il Colosso', blkArcher:"🏹 L'Arciere",
+    chronicle:'💬 Cronaca delle mangiate', playersLbl:'👥 Giocatori',
+    modeRed:'Tu = Rossi vs Computer (Neri)', modeBlack:'Tu = Neri vs Computer (Rossi)',
+    mode2p:'2 Giocatori', modeColossus:'👹 Mini-Boss: Il Colosso', modeArcher:"🏹 Mini-Boss: L'Arciere",
+    newGameBtn:'🔄 Nuova partita', undoBtn:'↩️ Annulla mossa', hintBtn:'💡 Suggerisci',
+    tdOn:'🎲 Vista 3D: ON', tdOff:'🎲 Vista 3D: OFF',
+    speedLbl:'⏱️ Velocità computer', spdFast:'Veloce ⚡', spdNormal:'Normale 🐢', spdSlow:'Lento 🧠',
+    bonusOn:'🌿 Riquadri bonus: ON', bonusOff:'🌿 Riquadri bonus: OFF',
+    bpTitle:'🌿 I riquadri bonus',
+    bpShield:'🛡 <b>Scudo</b> — assorbe il prossimo attacco subito dalla pedina che lo calpesta, poi si spegne.',
+    bpLife:"✨ <b>Vita / Rinascita</b> — una nuova pedina alleata entra in gioco: +1 HP (pip dorato in più nell'HUD!).",
+    bpHunter:'🎯 <b>Cacciatore</b> — clicca la sua pedina e usa "🪤 Posa trappola" sopra di essa: una trappola visibile che blocca il nemico 2 turni.',
+    bpPaladin:'⚜️ <b>Paladino</b> — scudo solo da SINISTRA o DESTRA: non mangia ma fa muro. Click sulla pedina per ruotare lo scudo (consuma il turno).',
+    ilRosso:'🔴 Il Rosso', ilNero:'⚫ Il Nero', unaDama:'una dama ♛', unaPedina:'una pedina',
+    chainSuffix:' …e pensa già alla prossima!',
+    statusRed:'Toccano i Rossi', statusBlack:'Toccano i Neri',
+    againCapture:' — cattura di nuovo!', forcedCapture:' (cattura obbligatoria!)',
+    aiThinking:'Il computer sta pensando…', hintMsg:'💡 Mossa suggerita evidenziata in verde',
+    winRed:'🏆 Vince il team Rosso!', winBlack:'🏆 Vince il team Nero!',
+    winColossus:'🏆 HAI SCONFITTO IL COLOSSO! 👑✨', winArcher:"🏆 HAI ABBATTUTO L'ARCIERE! 🏹✨",
+    bossNameColossus:'il Colosso', bossNameArcher:"l'Arciere",
+    loseSwept:'💀 {b} ha spazzato via tutto: hai perso!',
+    loseHP:'💀 HP a zero: hai perso contro {b}!',
+    loseNoMoves:'💀 {b} ha reso ogni mossa impossibile: hai perso!',
+    startGame:'La partita comincia… che vinca il più affamato! 🍽️',
+    wakeColossus:'👹 IL COLOSSO si sveglia! Abbattilo colpendolo con le pedine adiacenti… o muori provando.',
+    wakeArcher:"🏹 L'ARCIERE prende mira! Si copra o ci si muova: le sue frecce non perdonano.",
+    colossusTele:'👹 Il Colosso TELEGRAFA il suo colpo! Le caselle rosse pulsanti sono in pericolo… copritevi o scappate!',
+    archerTeleDiag:"🏹 L'ARCIERE TELEGRAFA un colpo DIAGONALE! Tutte le diagonali nel mirino… usciteci di mezzo!",
+    archerTeleLine:"🏹 L'ARCIERE TELEGRAFA un colpo in LINEA RETTA! Righe e colonne nel mirino… movetevi!",
+    colossusTeleStatus:' — 👹 il Colosso telegrafa…', colossusStrikeStatus:' — 👹 IL COLOSSO STA COLPENDO!',
+    archerTeleStatus:" — 🏹 l'Arciere mira…",
+    hitColossusKing:'👹 IL COLOSSO ha spazzato via una DAMA ♛ come se fossero briciole. Rispetto… terrorizzato.',
+    hitColossusPiece:'👹 IL COLOSSO HA CALPESTATO una pedina rossa! 💥 La cronaca piange, la scacchiera trema.',
+    hitArcherKing:'🏹 Una freccia ha falciato una DAMA ♛ a distanza. Rispetto… terrorizzato.',
+    hitArcherPiece:"🏹 FRECCIA COLPITA! 💥 L'Arciere ha abbattuto una pedina rossa a distanza. La cronaca piange, la scacchiera trema.",
+    missColossus:'👹 Il Colosso colpisce il vuoto con furia… patetico. Il telegrafo era per finta?',
+    missArcher:"🏹 La freccia colpisce il vuoto… l'Arciere borbotta, sprezzante.",
+    shieldAbsorbBoss:"🛡 Lo scudo ha assorbito l'attacco di {b}! Il colpo si spegne nel verde.",
+    paladinParryBoss:"⚜️ IL PALADINO PARA l'attacco di {b} con lo scudo — ma lo scudo si consuma!",
+    trapStepBoss:'💥 SCATTO! Il Colosso calpesta una trappola per orsi: 1 danno e turno perso! 🪤',
+    fPedina:[
+      '{who} ha fatto fuori {pezzo}. Che fame di vincita!',
+      '{who} ha inghiottito {pezzo} con fare sprezzante. Che stile.',
+      "Povera {pezzo}: {who} l'ha mangiata senza neppure masticare.",
+      '{who} aggiorna il proprio conteggio: {pezzo} è sparita. Mistery.',
+      '{who} ha trasformato {pezzo} in souvenir. Chissà che idea.',
+      "Notizia dell'ultimora: {who} ha divorato {pezzo}. Gli altri pedini guardano con invidia.",
+      '{who} mangia {pezzo} e finge di non averne alcun ricordo.',
+      "{who} dice di non sapere dove sia {pezzo}. Con la faccia più seria."
+    ],
+    fdama:[
+      '{who} ha mangiato {pezzo}. Addio regalo, benvenuto buffet!',
+      'La corona non basta: {who} ha divorato {pezzo} davanti a tutti.',
+      '{who} fa a fette {pezzo} come una pizza. Rispetto.',
+      '{who} ha mangiato {pezzo}. Il lutto è obbligatorio.'
+    ],
+    fHitColossus:[
+      '⚔️ Un colpo secco sul Colosso! "ARRGH!" — borbotta lui, mentre tu fingi indifferenza.',
+      '💢 Il Gigante barcolla: una pedina rossa gli ha sferrato un colpo. Che fastidio!',
+      '🗡️ "Piccole formiche mi punturano!" borbotta il Colosso dopo la tua pedata.',
+      "🩸 Scintille ovunque: un'altra pedina ha toccato il Colosso. La leggenda rosso-nera cresce."
+    ],
+    fHitArcher:[
+      "🏹 Un colpo secco sull'Arciere! \"Tsk!\" — borbotta lui, mentre tu fingi indifferenza.",
+      "💢 L'Arciere barcolla: una pedina rossa gli ha sferrato un colpo da vicino. Che umiliazione!",
+      '🗡️ "Formiche audaci!" borbotta l\'Arciere dopo la tua pedata.',
+      "🩸 Scintille ovunque: un'altra pedina ha toccato l'Arciere. La leggenda rosso-nera cresce."
+    ],
+    spawnHunter:'🟫 Un riquadro marrone compare: chi lo calpesta diventa CACCIATORE!',
+    spawnPaladin:"⚜️ Un riquadro d'argento compare: chi lo calpesta diventa PALADINO!",
+    spawnGreen:'🌿 Un riquadro verde misterioso brilla sulla scacchiera…',
+    colW:'rossa', colB:'nera', sinistra:'SINISTRA', destra:'DESTRA',
+    gShield:'🛡 Vita extra per una pedina {c}: il prossimo attacco contro di lei verrà assorbito!',
+    gHunter:'🎯 Una pedina {c} diventa CACCIATORE! Cliccala di nuovo e usa "🪤 Posa trappola" comparso sopra di essa.',
+    gPaladin:"⚜️ Una pedina {c} diventa PALADINO: lo scudo copre la {s}. Non mangia, ma fa muro! Click sulla pedina per ruotarlo (consuma il turno).",
+    gRevive:"✨ Rinascita! Una nuova pedina {c} entra in gioco vicino a casa sua: +1 HP (pip dorato nell'HUD)!",
+    gNoSpace:'🛡 Scudo concesso: nessuna casella libera per la nuova pedina.',
+    trapGot:'💥 SCATTO! La trappola ha preso una pedina {c}: bloccata per 2 turni!',
+    shieldAbsorb:"🛡 Lo scudo ha assorbito l'attacco: la pedina sopravvive, ma lo scudo si spegne!",
+    frozenClick:'🪤 Quella pedina è bloccata dalla trappola!',
+    trapDuringChain:'🪤 Non puoi posare trappole durante una cattura multipla!',
+    needHunter:'🪤 Seleziona prima un Cacciatore 🎯 (la pedina col mirino).',
+    notHunter:'🪤 Quella pedina non è un Cacciatore.',
+    hunterUsed:'🪤 Questo Cacciatore ha già posato la sua trappola.',
+    noTrapSpace:'🪤 Il Cacciatore non ha spazio libero davanti per la trappola!',
+    trapClickHint:'🪤 Clicca una casella luminosa davanti al cacciatore per posare la trappola…',
+    trapPlaced:'🪤 Trappola posata! È visibile a tutti… ma scatta solo quando la calpesta il nemico.',
+    palRotate:'⚜️ Il Paladino ruota lo scudo verso {s} — e consuma il turno!',
+    popTrap:'🪤 Posa trappola', popLeft:'🛡️ SINISTRA', popRight:'DESTRA 🛡️'
+  },
+  en: {
+    tagline:'A Dama Roguelike', redTeam:'🔴 Reds', blk:'⚫ Blacks',
+    blkColossus:'👹 The Colossus', blkArcher:'🏹 The Archer',
+    chronicle:'💬 Capture chronicle', playersLbl:'👥 Players',
+    modeRed:'You = Reds vs Computer (Blacks)', modeBlack:'You = Blacks vs Computer (Reds)',
+    mode2p:'2 Players', modeColossus:'👹 Mini-Boss: The Colossus', modeArcher:'🏹 Mini-Boss: The Archer',
+    newGameBtn:'🔄 New game', undoBtn:'↩️ Undo move', hintBtn:'💡 Hint',
+    tdOn:'🎲 3D View: ON', tdOff:'🎲 3D View: OFF',
+    speedLbl:'⏱️ Computer speed', spdFast:'Fast ⚡', spdNormal:'Normal 🐢', spdSlow:'Slow 🧠',
+    bonusOn:'🌿 Bonus tiles: ON', bonusOff:'🌿 Bonus tiles: OFF',
+    bpTitle:'🌿 Bonus tiles',
+    bpShield:'🛡 <b>Shield</b> — absorbs the next attack on the piece standing there, then burns out.',
+    bpLife:"✨ <b>Life / Revival</b> — a new allied piece enters the game: +1 HP (extra golden pip in the HUD!).",
+    bpHunter:'🎯 <b>Hunter</b> — click its piece and use "🪤 Set trap" above it: a visible trap that blocks the enemy for 2 turns.',
+    bpPaladin:"⚜️ <b>Paladin</b> — shield on one side only (LEFT or RIGHT): can't capture but acts as a wall. Click the piece to rotate the shield (consumes the turn).",
+    ilRosso:'🔴 Red', ilNero:'⚫ Black', unaDama:'a queen ♛', unaPedina:'a piece',
+    chainSuffix:" …and it's already eyeing the next one!",
+    statusRed:"Reds' turn", statusBlack:"Blacks' turn",
+    againCapture:' — capture again!', forcedCapture:' (mandatory capture!)',
+    aiThinking:'The computer is thinking…', hintMsg:'💡 Suggested move highlighted in green',
+    winRed:'🏆 Red Team wins!', winBlack:'🏆 Black Team wins!',
+    winColossus:'🏆 YOU DEFEATED THE COLOSSUS! 👑✨', winArcher:'🏆 YOU TOPPLED THE ARCHER! 🏹✨',
+    bossNameColossus:'the Colossus', bossNameArcher:'the Archer',
+    loseSwept:'💀 {b} swept everything away: you lose!',
+    loseHP:'💀 Out of HP: you lost against {b}!',
+    loseNoMoves:'💀 {b} left you without a single move: you lose!',
+    startGame:'The game begins… may the hungriest win! 🍽️',
+    wakeColossus:'👹 THE COLOSSUS awakens! Take it down by striking it with adjacent pieces… or die trying.',
+    wakeArcher:"🏹 THE ARCHER takes aim! Cover up or move: its arrows show no mercy.",
+    colossusTele:'👹 The Colossus TELEGRAPHS its strike! The pulsing red squares are in danger… cover up or run!',
+    archerTeleDiag:"🏹 THE ARCHER TELEGRAPHS a DIAGONAL volley! Every diagonal is in his sights… get off them!",
+    archerTeleLine:"🏹 THE ARCHER TELEGRAPHS a STRAIGHT shot! Rows and columns are in his sights… move!",
+    colossusTeleStatus:' — 👹 the Colossus telegraphs…', colossusStrikeStatus:' — 👹 THE COLOSSUS IS STRIKING!',
+    archerTeleStatus:' — 🏹 the Archer is aiming…',
+    hitColossusKing:'👹 THE COLOSSUS swatted a QUEEN ♛ away like crumbs. Respect… and terror.',
+    hitColossusPiece:'👹 THE COLOSSUS TRAMPLED a red piece! 💥 The chronicle weeps, the board trembles.',
+    hitArcherKing:'🏹 An arrow felled a QUEEN ♛ from afar. Respect… and terror.',
+    hitArcherPiece:"🏹 ARROW HIT! 💥 The Archer shot down a red piece from a distance. The chronicle weeps, the board trembles.",
+    missColossus:'👹 The Colossus furiously strikes empty air… pathetic. Was the telegraph a fake?',
+    missArcher:"🏹 The arrow hits empty air… the Archer grumbles, scornful.",
+    shieldAbsorbBoss:"🛡 The shield absorbed {b}'s attack! The blow fizzles out in green.",
+    paladinParryBoss:"⚜️ THE PALADIN PARRIES {b}'s attack with his shield — but the shield is spent!",
+    trapStepBoss:'💥 SNAP! The Colossus steps on a bear trap: 1 damage and the turn is lost! 🪤',
+    fPedina:[
+      '{who} took out {pezzo}. What a hunger to win!',
+      '{who} swallowed {pezzo} with disdain. Classy.',
+      'Poor {pezzo}: {who} ate it without even chewing.',
+      '{who} updates the count: {pezzo} is gone. Mystery.',
+      '{who} turned {pezzo} into a souvenir. Who knows why.',
+      'Breaking news: {who} devoured {pezzo}. The other pieces look on with envy.',
+      '{who} eats {pezzo} and pretends to remember nothing.',
+      "{who} swears he doesn't know where {pezzo} went. With the straightest face."
+    ],
+    fdama:[
+      '{who} ate {pezzo}. Goodbye gift, welcome buffet!',
+      'A crown is not enough: {who} devoured {pezzo} in front of everyone.',
+      '{who} slices {pezzo} up like a pizza. Respect.',
+      '{who} ate {pezzo}. Mourning is mandatory.'
+    ],
+    fHitColossus:[
+      '⚔️ A clean hit on the Colossus! "ARGH!" — it grumbles, while you pretend indifference.',
+      '💢 The Giant staggers: a red piece landed a blow. How annoying!',
+      '🗡️ "Little ants are poking me!" grumbles the Colossus after your step.',
+      "🩸 Sparks everywhere: another piece touched the Colossus. The red-black legend grows."
+    ],
+    fHitArcher:[
+      "🏹 A clean hit on the Archer! \"Tsk!\" — he grumbles, while you pretend indifference.",
+      "💢 The Archer staggers: a red piece landed a close-range blow. What humiliation!",
+      '🗡️ "Bold ants!" grumbles the Archer after your step.',
+      "🩸 Sparks everywhere: another piece touched the Archer. The red-black legend grows."
+    ],
+    spawnHunter:'🟫 A brown tile appears: whoever steps on it becomes a HUNTER!',
+    spawnPaladin:"⚜️ A silver tile appears: whoever steps on it becomes a PALADIN!",
+    spawnGreen:'🌿 A mysterious green tile glimmers on the board…',
+    colW:'red', colB:'black', sinistra:'LEFT', destra:'RIGHT',
+    gShield:'🛡 Extra life for a {c} piece: the next attack against it will be absorbed!',
+    gHunter:'🎯 A {c} piece becomes a HUNTER! Click it again and use "🪤 Set trap" that appeared above it.',
+    gPaladin:"⚜️ A {c} piece becomes a PALADIN: the shield covers the {s}. Can't capture, but acts as a wall! Click the piece to rotate it (consumes the turn).",
+    gRevive:"✨ Revival! A new {c} piece enters the game near its home rows: +1 HP (golden pip in the HUD)!",
+    gNoSpace:'🛡 Shield granted: no free square for the new piece.',
+    trapGot:'💥 SNAP! The trap caught a {c} piece: blocked for 2 turns!',
+    shieldAbsorb:"🛡 The shield absorbed the attack: the piece survives, but the shield burns out!",
+    frozenClick:'🪤 That piece is blocked by the trap!',
+    trapDuringChain:'🪤 You cannot set traps during a multi-capture!',
+    needHunter:'🪤 Select a Hunter 🎯 first (the piece with the scope).',
+    notHunter:'🪤 That piece is not a Hunter.',
+    hunterUsed:'🪤 This Hunter has already set its trap.',
+    noTrapSpace:'🪤 The Hunter has no free space in front for the trap!',
+    trapClickHint:'🪤 Click a glowing square in front of the hunter to set the trap…',
+    trapPlaced:'🪤 Trap set! Visible to everyone… but it only snaps when the enemy steps on it.',
+    palRotate:'⚜️ The Paladin rotates the shield to the {s} — and consumes the turn!',
+    popTrap:'🪤 Set trap', popLeft:'🛡️ LEFT', popRight:'RIGHT 🛡️'
+  }
+};
+function T(key, vars){
+  const s = (STR[LANG] && STR[LANG][key]) || STR.it[key] || key;
+  if(typeof s !== 'string') return s;
+  return s.replace(/\{(\w+)\}/g, (m, k) => (vars && vars[k] !== undefined) ? vars[k] : m);
+}
 
 /* ---------- chat delle mangiate ---------- */
-const FRASI_PEDINA=[
-  '{who} ha fatto fuori {pezzo}. Che fame di vincita!',
-  '{who} ha inghiottito {pezzo} con fare sprezzante. Che stile.',
-  'Povera {pezzo}: {who} l\'ha mangiata senza neppure masticare.',
-  '{who} aggiorna il proprio conteggio: {pezzo} è sparita. Mistery.',
-  '{who} ha trasformato {pezzo} in souvenir. Chissà che idea.',
-  'Notizia dell\'ultimora: {who} ha divorato {pezzo}. Gli altri pedini guardano con invidia.',
-  '{who} mangia {pezzo} e finge di non averne alcun ricordo.',
-  'Qualcuno ha visto {pezzo}? {who} dice di no con la faccia più seria.'
-];
-const FRASI_DAMA=[
-  '{who} ha mangiato {pezzo}. Addio regalo, benvenuto buffet!',
-  'La corona non basta: {who} ha divorato {pezzo} davanti a tutti.',
-  '{who} fa a fette {pezzo} come una pizza. Rispetto.',
-  'Tragedia annunciata: {who} ha mangiato {pezzo}. Il lutto è obbligatorio.'
-];
-const FRASI_BOSS_COLPITO=[
-  '⚔️ Un colpo secco sul Colosso! "ARRGH!" — borbotta lui, mentre tu fingi indifferenza.',
-  '💢 Il Gigante barcolla: una pedina rossa gli ha sferrato un colpo. Che fastidio!',
-  '🗡️ "Piccole formiche mi punturano!" borbotta il Colosso dopo la tua pedata.',
-  '🩸 Scintille ovunque: un\'altra pedina ha toccato il Colosso. La leggenda rosso-nera cresce.'
-];
 function chatMsg(captor, victimKing, chain){
-  const who = captor==='w' ? '🔴 Il Rosso' : '⚫ Il Nero';
-  const pezzo = victimKing ? 'una dama ♛' : 'una pedina';
-  const pool = victimKing ? FRASI_DAMA : FRASI_PEDINA;
-  let t = pool[Math.floor(Math.random()*pool.length)]
+  const who = captor==='w' ? T('ilRosso') : T('ilNero');
+  const pezzo = victimKing ? T('unaDama') : T('unaPedina');
+  let t = pickFrase(victimKing?'dama':'pedina')
     .split('{who}').join(who).split('{pezzo}').join(pezzo);
-  if(chain) t += ' …e pensa già alla prossima!';
+  if(chain) t += T('chainSuffix');
   const el=document.createElement('div');
   el.className='chatMsg '+captor;
   el.dataset.n = caps.w + caps.b; // numero di mangiate cumulative al momento del messaggio
@@ -334,6 +525,28 @@ function chatMsg(captor, victimKing, chain){
   log.appendChild(el);
   while(log.children.length>50) log.removeChild(log.firstChild);
   log.scrollTop=log.scrollHeight;
+}
+
+/* pool di frasi ironiche, per lingua */
+const POOL = {
+  pedina:{ it:STR.it.fPedina, en:STR.en.fPedina },
+  dama:{ it:STR.it.fdama, en:STR.en.fdama },
+  bossColossus:{ it:STR.it.fHitColossus, en:STR.en.fHitColossus },
+  bossArcher:{ it:STR.it.fHitArcher, en:STR.en.fHitArcher }
+};
+function pickFrase(kind){ const pool = POOL[kind][LANG] || POOL[kind].it; return pool[Math.floor(Math.random()*pool.length)]; }
+
+/* applica la lingua a tutta la UI statica + etichette dinamiche */
+function applyLang(){
+  document.documentElement.lang = LANG;
+  document.querySelectorAll('[data-i18n]').forEach(el=>{ el.textContent = T(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-html]').forEach(el=>{ el.innerHTML = T(el.dataset.i18nHtml); });
+  const tdb=document.getElementById('tdBtn'); if(tdb) tdb.textContent = document.body.classList.contains('td') ? T('tdOn') : T('tdOff');
+  if(typeof board!=='undefined' && board){ setBlkLabel(); updateStatus(); render(); }
+}
+function setBlkLabel(){
+  const m=modeNow();
+  document.getElementById('blkLabel').textContent = m==='boss' ? T('blkColossus') : m==='archer' ? T('blkArcher') : T('blk');
 }
 
 const boardEl = document.getElementById('board');
@@ -347,7 +560,13 @@ function init(){
   if(bossMode){
     // 👹 setup Mini-Boss: 12 pedine rosse in basso (righe 7-9), il Colosso 2×2 in alto
     for(const r of [7,8,9]) for(let c=1;c<=8;c++) if((r+c)%2===1) board[r][c]='w';
-    boss = { r:1, c:4, hp:10, maxHp:10, cooldown:2, nextAttack:null, dir:1 };
+    if(modeNow()==='archer'){
+      /* 🏹 L'Arciere: pedina 1×1 fissa a metà campo, attacca a turni alternati
+         (diagonale / linea retta) con telegrafo sempre visibile */
+      boss = { kind:'archer', r:2, c:5, hp:8, maxHp:8, nextAttack:null, pattern:'diag' };
+    } else {
+      boss = { kind:'colossus', r:1, c:4, hp:10, maxHp:10, cooldown:2, nextAttack:null, dir:1 };
+    }
   } else {
     // modalità standard: 4 righe di pedine per lato (20 per giocatore)
     for(let r=0;r<4;r++) for(let c=0;c<N;c++) if((r+c)%2===1) board[r][c]='b';
@@ -359,15 +578,15 @@ function init(){
   hunters=new Set(); hunterUsed=new Set(); traps={}; frozen=new Map(); paladins={}; trapMode=null;
   bossHitThisTurn=false; prevBossHp = boss ? boss.hp : MAXPIP;
   // HUD: nel Mini-Boss i Neri diventano il Colosso (pips neri dedicati)
-  document.getElementById('blkLabel').textContent = bossMode ? '👹 Il Colosso' : '⚫ Neri';
+  setBlkLabel();
   buildPips();
   prevHp={w:MAXPIP, b:MAXPIP};
   const log=document.getElementById('chatLog');
   if(log){ log.innerHTML='';
     const w=document.createElement('div'); w.className='chatMsg';
     w.textContent = bossMode
-      ? '👹 IL COLOSSO si sveglia! Abbattilo colpendolo con le pedine adiacenti… o muori provando.'
-      : 'La partita comincia… che vinca il più affamato! 🍽️';
+      ? (modeNow()==='archer' ? T('wakeArcher') : T('wakeColossus'))
+      : T('startGame');
     log.appendChild(w);
   }
   render(); updateStatus(); maybeAI();
@@ -459,7 +678,7 @@ function doMove(mv){
     // 🛡 lo scudo absorbe la mangiata: la pedina bersaglio sopravvive
     shields.delete(mv.cr+','+mv.cc);
     absorbed=true;
-    chatSys('🛡 Lo scudo ha assorbito l\'attacco: la pedina sopravvive, ma lo scudo si spegne!');
+    chatSys(T('shieldAbsorb'));
   }
   if(mv.cr!==undefined && !absorbed){
     const victimKing = isKing(board[mv.cr][mv.cc]); // info prima della rimozione
@@ -495,6 +714,7 @@ function doMove(mv){
 /* ---------- 👹 Il Colosso: mechaniche ---------- */
 function bossCells(){
   const out=[];
+  if(boss.kind==='archer') return [[boss.r,boss.c]];   // 🏹 l'Arciere occupa una sola casella
   for(let dr=0;dr<2;dr++)for(let dc=0;dc<2;dc++) out.push([boss.r+dr,boss.c+dc]);
   return out;
 }
@@ -512,7 +732,7 @@ function bossTouch(mv){
   bossHitThisTurn=true;
   const t=board[mv.r][mv.c];
   const chi = isKing(t) ? 'Una dama ♛' : 'Una pedina rossa';
-  chatSys(FRASI_BOSS_COLPITO[Math.floor(Math.random()*FRASI_BOSS_COLPITO.length)]);
+  chatSys(pickFrase(boss.kind==='archer'?'bossArcher':'bossColossus'));
   damageBoss(1);
 }
 function damageBoss(n){
@@ -524,10 +744,11 @@ function damageBoss(n){
   const bp=document.querySelector('.bossPiece');
   if(bp){ bp.classList.remove('hit'); void bp.offsetWidth; bp.classList.add('hit'); }
   shakeBox('hpBlkBox');
-  if(boss.hp<=0){ winText='🏆 HAI SCONFITTO IL COLOSSO! 👑✨'; gameOver=true; }
+  if(boss.hp<=0){ winText = boss.kind==='archer' ? T('winArcher') : T('winColossus'); gameOver=true; }
 }
 function bossAct(){
   if(!boss||gameOver) return;
+  if(boss.kind==='archer'){ archerAct(); return; }   // 🏹 l'Arciere non marcia: spara e telegrafa
   boss.cooldown--;
   if(boss.hp<=0) return;
   if(boss.cooldown===1){ telegraphBoss(); return; }   // turno di avvertimento
@@ -551,7 +772,7 @@ function telegraphBoss(){
   for(let i=cands.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [cands[i],cands[j]]=[cands[j],cands[i]]; }
   const k=Math.min(cands.length, 3+(Math.random()<0.5?1:0));
   boss.nextAttack=cands.slice(0,k);
-  chatSys('👹 Il Colosso TELEGRAFA il suo colpo! Le caselle rosse pulsanti sono in pericolo… copritevi o scappate!');
+  chatSys(T('colossusTele'));
 }
 function executeBossAttack(){
   // 1) Marcia alternata: avanza nella direzione corrente; toccata la fine della scacchiera
@@ -572,7 +793,7 @@ function executeBossAttack(){
       boss.cooldown++;                                   // perde il turno successivo
       boss.nextAttack=null;
       damageBoss(1);
-      chatSys('💥 SCATTO! Il Colosso calpesta una trappola per orsi: 1 danno e turno perso! 🪤');
+      chatSys(T('trapStepBoss'));
       return true;                                     // trappola scattata: niente reset del cooldown
     }
   }
@@ -588,13 +809,13 @@ function executeBossAttack(){
       const k=r+','+c;
       if(shields.has(k)){                              // 🛡 scudo: assorbe il colpo
         shields.delete(k);
-        chatSys('🛡 Lo scudo ha assorbito la carica del Colosso! Il colpo si spegne nel verde.');
+        chatSys(T('shieldAbsorbBoss',{b:T('bossNameColossus')}));
         continue;
       }
       const vp=paladins[k];                            // ⚜️ paladino: para solo dal lato dello scudo
       if(vp&&((c<boss.c&&vp==='R')||(c>boss.c&&vp==='L'))){
         delete paladins[k];
-        chatSys('⚜️ IL PALADINO PARA la carica del Colosso con lo scudo — ma lo scudo si consuma!');
+        chatSys(T('paladinParryBoss',{b:T('bossNameColossus')}));
         continue;
       }
       // travolto: la pedina rossa viene eliminata (come una mangiata)
@@ -602,13 +823,64 @@ function executeBossAttack(){
       board[r][c]=null;
       caps.b++;
       captureLight('w');   // il Colosso colpisce i Rossi: luce rossa
-      chatSys(victimKing
-        ? '👹 IL COLOSSO ha spazzato via una DAMA ♛ come fosse briciole. Rispetto… terrorizzato.'
-        : '👹 IL COLOSSO HA CALPESTATO una pedina rossa! 💥 La cronaca piange, la scacchiera trema.');
+      chatSys(victimKing ? T('hitColossusKing') : T('hitColossusPiece'));
     }
-    if(!hitAny) chatSys('👹 Il Colosso colpisce il vuoto con furia… patetico. Il telegrafo era per finta?');
+    if(!hitAny) chatSys(T('missColossus'));
   }
   boss.nextAttack=null;                                // il telegrafo si consuma
+}
+
+/* ---------- 🏹 L'Arciere: mechaniche ---------- */
+/* Pedina 1×1 fissa a metà campo. Ogni turno spara lungo le caselle telegrafate,
+   alternando i due pattern: DIAGONTI (una X attraverso la scacchiera) e
+   LINEA RETTA (riga + colonna). Gittata per raggio regolabile qui sotto. */
+const ARCHER_RANGE = 3;
+function archerTelegraph(){
+  const dirs = boss.pattern==='diag' ? [[-1,-1],[-1,1],[1,-1],[1,1]] : [[-1,0],[1,0],[0,-1],[0,1]];
+  const cells=[];
+  for(const [dr,dc] of dirs){
+    for(let i=1;i<=ARCHER_RANGE;i++){
+      const r=boss.r+dr*i, c=boss.c+dc*i;
+      if(!inB(r,c)) break;               // il raggio si arresta al bordo
+      cells.push([r,c]);
+    }
+  }
+  boss.nextAttack=cells;
+  chatSys(boss.pattern==='diag' ? T('archerTeleDiag') : T('archerTeleLine'));
+}
+function archerAct(){
+  if(!boss.nextAttack){ archerTelegraph(); return; }   // primo turno: solo avvertimento, non spara
+  const cells=boss.nextAttack;
+  boss.nextAttack=null;
+  const bname=T('bossNameArcher');
+  let hitAny=false;
+  for(const [r,c] of cells){
+    if(!inB(r,c)) continue;
+    const p=board[r][c];
+    if(!p||pieceColor(p)!=='w') continue;             // le frecce colpiscono solo i Rossi
+    hitAny=true;
+    const k=r+','+c;
+    if(shields.has(k)){                              // 🛡 scudo: assorbe la freccia
+      shields.delete(k);
+      chatSys(T('shieldAbsorbBoss',{b:bname}));
+      continue;
+    }
+    const vp=paladins[k];                            // ⚜️ il paladino para solo dal lato dello scudo
+    if(vp&&((c<boss.c&&vp==='R')||(c>boss.c&&vp==='L'))){
+      delete paladins[k];
+      chatSys(T('paladinParryBoss',{b:bname}));
+      continue;
+    }
+    const victimKing=isKing(p);
+    board[r][c]=null;
+    caps.b++;
+    captureLight('w');   // le frecce colpiscono i Rossi: luce rossa
+    chatSys(victimKing ? T('hitArcherKing') : T('hitArcherPiece'));
+  }
+  if(!hitAny) chatSys(T('missArcher'));
+  /* alterna il pattern per il colpo successivo e telegrafa subito il nuovo mirino */
+  boss.pattern = boss.pattern==='diag' ? 'straight' : 'diag';
+  archerTelegraph();
 }
 
 /* --- riquadri verdi: comparsa ed effetti --- */
@@ -652,26 +924,24 @@ function maybeSpawnGreen(){
   const roll=Math.random();
   const type = roll<0.35 ? 'shield' : roll<0.65 ? 'spawn' : roll<0.85 ? 'hunter' : 'paladin';
   greens[r+','+c]={type};
-  chatSys(type==='hunter'   ? '🟫 Un riquadro marrone compare: chi lo calpesta diventa CACCIATORE!'
-        : type==='paladin'  ? '⚜️ Un riquadro d\'argento compare: chi lo calpesta diventa PALADINO!'
-        : '🌿 Un riquadro verde misterioso brilla sulla scacchiera…');
+  chatSys(type==='hunter' ? T('spawnHunter') : type==='paladin' ? T('spawnPaladin') : T('spawnGreen'));
 }
 function greenLanding(r,c){
   const k=r+','+c, g=greens[k];
   if(!g || !board[r][c]) return;
   delete greens[k];
   const col=pieceColor(board[r][c]);
-  const nome = col==='w' ? 'rossa' : 'nera';
+  const nome = col==='w' ? T('colW') : T('colB');
   if(g.type==='shield'){
     shields.add(k);
-    chatSys('🛡 Vita extra per una pedina '+nome+': il prossimo attacco contro di lei verrà assorbito!');
+    chatSys(T('gShield',{c:nome}));
   } else if(g.type==='hunter'){
     hunters.add(k);
-    chatSys('🎯 Una pedina '+nome+' diventa CACCIATORE! Cliccala di nuovo e usa "🪤 Posa trappola" comparso sopra di essa.');
+    chatSys(T('gHunter',{c:nome}));
   } else if(g.type==='paladin'){
     const lato=Math.random()<0.5?'L':'R';
     paladins[k]=lato;
-    chatSys('⚜️ Una pedina '+nome+' diventa PALADINO: lo scudo copre la '+(lato==='L'?'SINISTRA':'DESTRA')+'. Non mangia, ma fa muro! Click sulla pedina per ruotarlo (consuma il turno).');
+    chatSys(T('gPaladin',{c:nome,s:T(lato==='L'?'sinistra':'destra')}));
   } else {
     // nuova pedina alleata: entra solo nelle prime righe di casa sua, mai in territorio nemico
     const empties=spawnSquaresFor(col);
@@ -679,10 +949,10 @@ function greenLanding(r,c){
       const [nr,nc]=empties[Math.floor(Math.random()*empties.length)];
       board[nr][nc]=col;
       hpBonus[col]++;
-      chatSys('✨ Rinascita! Una nuova pedina '+nome+' entra in gioco vicino a casa sua: +1 HP (pip dorato nell\'HUD)!');
+      chatSys(T('gRevive',{c:nome}));
     } else {
       shields.add(k);
-      chatSys('🛡 Scudo concesso: nessuna casella libera per la nuova pedina.');
+      chatSys(T('gNoSpace'));
     }
   }
 }
@@ -711,31 +981,31 @@ function trapCheck(r,c){
   if(t.owner===pieceColor(board[r][c])) return; // il posatore è immune alla propria trappola
   delete traps[k];
   frozen.set(k,3); // 3 tacche: la prima si consuma alla fine del turno stesso → 2 turni bloccati
-  chatSys('💥 SCATTO! La trappola ha preso una pedina '+ (pieceColor(board[r][c])==='w'?'rossa':'nera') +': bloccata per 2 turni!');
+  chatSys(T('trapGot',{c:pieceColor(board[r][c])==='w'?T('colW'):T('colB')}));
 }
 function startTrapMode(){
   if(gameOver) return;
   piecePop=null;
   const side=aiSide(); if(side&&turn===side&&!mustContinueFrom) return;
-  if(mustContinueFrom){ chatSys('🪤 Non puoi posare trappole durante una cattura multipla!'); return; }
+  if(mustContinueFrom){ chatSys(T('trapDuringChain')); return; }
   trapMode=null;
-  if(!selected){ chatSys('🪤 Seleziona prima un Cacciatore 🎯 (la pedina col mirino).'); render(); return; }
+  if(!selected){ chatSys(T('needHunter')); render(); return; }
   const k=selected.r+','+selected.c;
-  if(!hunters.has(k)){ chatSys('🪤 Quella pedina non è un Cacciatore.'); render(); return; }
-  if(hunterUsed.has(k)){ chatSys('🪤 Questo Cacciatore ha già posato la sua trappola.'); render(); return; }
+  if(!hunters.has(k)){ chatSys(T('notHunter')); render(); return; }
+  if(hunterUsed.has(k)){ chatSys(T('hunterUsed')); render(); return; }
   const dir=ownDir(turn);
   const squares=[[selected.r+dir,selected.c-1],[selected.r+dir,selected.c+1]]
     .filter(([r,c])=>inB(r,c)&&!board[r][c]&&!greens[r+','+c]&&!(boss&&bossCells().some(([br,bc])=>br===r&&bc===c)));
-  if(!squares.length){ chatSys('🪤 Il Cacciatore non ha spazio libero davanti per la trappola!'); render(); return; }
+  if(!squares.length){ chatSys(T('noTrapSpace')); render(); return; }
   trapMode={from:selected, squares};
-  chatSys('🪤 Clicca una casella luminosa davanti al cacciatore per posare la trappola…');
+  chatSys(T('trapClickHint'));
   render();
 }
 function placeTrapOn(r,c){
   traps[r+','+c]={owner:turn};
   hunterUsed.add(selected.r+','+selected.c);
   trapMode=null; piecePop=null;
-  chatSys('🪤 Trappola posata! È visibile a tutti… ma scatta solo quando la calpesta il nemico.');
+  chatSys(T('trapPlaced'));
   render();
 }
 /* ⚜️ il Paladino ruota lo scudo a SINISTRA o DESTRA: l'azione consuma il turno di chi muove */
@@ -744,7 +1014,7 @@ function rotatePaladin(r,c,lato){
   if(gameOver||!paladins[k]) return;
   paladins[k]=lato;
   piecePop=null; selected=null; legalMoves=[]; trapMode=null;
-  chatSys('⚜️ Il Paladino ruota lo scudo verso '+ (lato==='L'?'SINISTRA 🛡️':'DESTRA 🛡️') +' — e consuma il turno!');
+  chatSys(T('palRotate',{s:T(lato==='L'?'sinistra':'destra')}));
   endTurn();
 }
 
@@ -769,22 +1039,23 @@ function endTurn(){
 /* 👹 fine turno nel Mini-Boss: i Rossi muovono sempre, il Colosso risponde */
 function bossEndTurn(){
   turn='w';
+  const bname=T(boss&&boss.kind==='archer'?'bossNameArcher':'bossNameColossus');
   if(gameOver){ render(); updateStatus('end'); return; }
   bossHitThisTurn=false;                 // nuovi colpi disponibili per il turno successivo
   const {moves,caps:c}=allMoves('w');
   if(moves.length===0&&c.length===0){
-    winText='💀 Il Colosso ha travolto tutto: hai perso!'; gameOver=true;
+    winText=T('loseSwept',{b:bname}); gameOver=true;
     render(); updateStatus('end'); return;
   }
   if(MAXPIP-caps.b+hpBonus.w<=0){
-    winText='💀 HP a zero: il Colosso ti ha prosciugato. Hai perso!'; gameOver=true;
+    winText=T('loseHP',{b:bname}); gameOver=true;
     render(); updateStatus('end'); return;
   }
   bossAct();
   if(gameOver){ render(); updateStatus('end'); return; }
   const m2=allMoves('w');
   if(m2.moves.length===0&&m2.caps.length===0){
-    winText='💀 Il Colosso ha bloccato ogni mossa: hai perso!'; gameOver=true;
+    winText=T('loseNoMoves',{b:bname}); gameOver=true;
     render(); updateStatus('end'); return;
   }
   maybeSpawnGreen();
@@ -855,7 +1126,7 @@ function aiDelay(){
 function maybeAI(){
   const side=aiSide();
   if(gameOver||!side||turn!==side) return;
-  statusText.textContent='Il computer sta pensando…';
+  statusText.textContent=T('aiThinking');
   setTimeout(()=>{
     if(gameOver) return;
     const {moves,caps}=allMoves(turn);
@@ -890,7 +1161,7 @@ function onClick(r,c){
   }
   const p=board[r][c];
   if(p&&pieceColor(p)===turn){
-    if(frozen.has(r+','+c)){ chatSys('🪤 Quella pedina è bloccata dalla trappola!'); selected=null; legalMoves=[]; piecePop=null; render(); return; }
+    if(frozen.has(r+','+c)){ chatSys(T('frozenClick')); selected=null; legalMoves=[]; piecePop=null; render(); return; }
     const {moves,caps}=movesFor(r,c);
     const all=allMoves(turn);
     if(all.caps.length&&!caps.length){ selected=null; legalMoves=[]; piecePop=null; render(); return; }
@@ -935,6 +1206,11 @@ function render(){
   boardEl.classList.toggle('turnB', turn==='b');
   const selMoves = mustContinueFrom ? legalMoves
     : (selected ? legalMoves.filter(m=>m.from[0]===selected.r&&m.from[1]===selected.c) : []);
+  /* ❗ QoL v2.0: le pedine del lato in gioco che possono catturare mostrano un grande "!" */
+  const capAlert=new Set();
+  if(!gameOver && aiSide()!==turn){
+    for(const mv of allMoves(turn).caps) capAlert.add(mv.from[0]+','+mv.from[1]);
+  }
   for(let r=0;r<N;r++)for(let c=0;c<N;c++){
     const sq=document.createElement('div');
     sq.className='sq '+((r+c)%2===1?'dark':'light');
@@ -986,19 +1262,26 @@ function render(){
         sq.appendChild(hb);
       }
       sq.appendChild(el);
+      if(capAlert.has(k)){
+        const cb=document.createElement('span');
+        cb.className='capBadge'; cb.textContent='!';
+        sq.appendChild(cb);
+      }
     }
     sq.addEventListener('click',()=>onClick(r,c));
     boardEl.appendChild(sq);
   }
-  // 👹 il Colosso: pedina gigante 2×2 sovrapposta alla griglia, con corona e HP
+  // 👹🏹 il boss: overlay sulla griglia — Colosso 2×2 con corona, Arciere 1×1 con arco
   if(boss){
     const el=document.createElement('div');
-    el.className='bossPiece';
+    const isArch = boss.kind==='archer';
+    el.className='bossPiece'+(isArch?' archer':'');
+    const side=(isArch?1:2)/N*100;
     el.style.left=(boss.c/N*100)+'%';
     el.style.top=(boss.r/N*100)+'%';
-    el.style.width=(2/N*100)+'%';
-    el.style.height=(2/N*100)+'%';
-    const cr=document.createElement('span'); cr.className='bcrown'; cr.textContent='👑';
+    el.style.width=side+'%';
+    el.style.height=side+'%';
+    const cr=document.createElement('span'); cr.className='bcrown'; cr.textContent=isArch?'🏹':'👑';
     const hp=document.createElement('span'); hp.className='bhpTxt'; hp.textContent=Math.max(0,boss.hp)+'/'+boss.maxHp;
     el.appendChild(cr); el.appendChild(hp);
     boardEl.appendChild(el);
@@ -1021,10 +1304,10 @@ function render(){
         b.addEventListener('click',e=>{ e.stopPropagation(); fn(); });
         pop.appendChild(b);
       };
-      if(piecePop.kind==='trap') mk('🪤 Posa trappola',()=>startTrapMode());
+      if(piecePop.kind==='trap') mk(T('popTrap'),()=>startTrapMode());
       else{
-        mk('🛡️ SINISTRA',()=>rotatePaladin(piecePop.r,piecePop.c,'L'));
-        mk('DESTRA 🛡️',()=>rotatePaladin(piecePop.r,piecePop.c,'R'));
+        mk(T('popLeft'),()=>rotatePaladin(piecePop.r,piecePop.c,'L'));
+        mk(T('popRight'),()=>rotatePaladin(piecePop.r,piecePop.c,'R'));
       }
       boardEl.appendChild(pop);
     }
@@ -1043,7 +1326,7 @@ function buildPips(){
   }
   const boxB=document.getElementById('pipsB'); boxB.innerHTML='';
   const bossMode=isBoss();
-  const total=bossMode?10:MAXPIP;
+  const total=bossMode?(boss?boss.maxHp:10):MAXPIP;
   for(let i=0;i<total;i++){
     const p=document.createElement('div');
     p.className='pip '+(bossMode?'boss':'blk');
@@ -1099,9 +1382,10 @@ function updateHUD(){
   if(hpW<prevHp.w) shakeBox('hpRedBox');
   prevHp={w:hpW,b:prevHp.b};
   if(isBoss()){
-    fitPips('pipsB',10,'boss');
+    const btot=boss?boss.maxHp:10;
+    fitPips('pipsB',btot,'boss');
     const bhp=boss?Math.max(0,boss.hp):0;
-    setSidePips('pipsB',bhp,prevBossHp,10);
+    setSidePips('pipsB',bhp,prevBossHp,btot);
     if(bhp<prevBossHp) shakeBox('hpBlkBox');
     prevBossHp=bhp;
   } else {
@@ -1123,18 +1407,18 @@ function updateStatus(mode){
     statusDot.style.background='var(--gold)';
     if(winText){ statusText.textContent=winText; return; }
     const {moves,caps:cc}=allMoves(turn);
-    let text='🏆 Vince ';
-    if(moves.length===0&&cc.length===0) text += turn==='w'?'i Neri!':'i Rossi!';
-    statusText.textContent=text;
+    /* grammatica fix: il lato SENZA mosse ha perso → vince l'altro team */
+    statusText.textContent = (moves.length===0&&cc.length===0) ? (turn==='w'?T('winBlack'):T('winRed')) : '';
     return;
   }
   const red=turn==='w';
   statusDot.style.background = red?'#c0392b':'#2c3e50';
-  let t = red?'Toccano i Rossi':'Toccano i Neri';
-  if(mustContinueFrom) t+=' — cattura di nuovo!';
-  else if(allMoves(turn).caps.length) t+=' (cattura obbligatoria!)';
+  let t = red?T('statusRed'):T('statusBlack');
+  if(mustContinueFrom) t+=T('againCapture');
+  else if(allMoves(turn).caps.length) t+=T('forcedCapture');
   if(isBoss()&&boss&&boss.hp>0){
-    t += boss.cooldown===1 ? ' — 👹 il Colosso tele grafa…' : boss.cooldown===0 ? ' — 👹 IL COLOSSO STA COLPENDO!' : '';
+    if(boss.kind==='archer') t += boss.nextAttack ? T('archerTeleStatus') : '';
+    else t += boss.cooldown===1 ? T('colossusTeleStatus') : boss.cooldown===0 ? T('colossusStrikeStatus') : '';
   }
   statusText.textContent=t;
 }
@@ -1153,7 +1437,7 @@ function hint(){
   const mark=(r,c)=>{ if(sqs[r*N+c]) sqs[r*N+c].classList.add('hint'); };
   mark(mv.from[0],mv.from[1]); mark(mv.r,mv.c);
   if(mv.cr!==undefined) mark(mv.cr,mv.cc);
-  statusText.textContent='💡 Mossa suggerita evidenzia in verde';
+  statusText.textContent=T('hintMsg');
   setTimeout(()=>{ [...boardEl.children].forEach(s=>s.classList.remove('hint')); updateStatus(); },1500);
 }
 
@@ -1162,17 +1446,24 @@ document.getElementById('undo').addEventListener('click',undo);
 document.getElementById('hintBtn').addEventListener('click',hint);
 document.getElementById('tdBtn').addEventListener('click',()=>{
   const on=document.body.classList.toggle('td');
-  document.getElementById('tdBtn').textContent = on?'🎲 Vista 3D: ON':'🎲 Vista 3D: OFF';
+  document.getElementById('tdBtn').textContent = on?T('tdOn'):T('tdOff');
 });
 document.getElementById('greenBtn').addEventListener('click',()=>{
   greenMode=!greenMode;
   if(!greenMode){ greens={}; shields=new Set(); traps={}; frozen=new Map(); hunters=new Set(); hunterUsed=new Set(); paladins={}; trapMode=null; }
-  document.getElementById('greenBtn').textContent = greenMode?'🌿 Riquadri bonus: ON':'🌿 Riquadri bonus: OFF';
+  document.getElementById('greenBtn').textContent = greenMode?T('bonusOn'):T('bonusOff');
   render(); updateStatus();
 });
 document.getElementById('mode').addEventListener('change',init);
+/* 🌍 cambio lingua ITA / ENG */
+document.getElementById('langBtn').addEventListener('click',()=>{
+  LANG = LANG==='it' ? 'en' : 'it';
+  try{ localStorage.setItem('bf-lang',LANG); }catch(e){}
+  applyLang();
+});
 
 document.body.classList.add('td'); // vista 3D attiva di default
+applyLang();   // se nel storage è salvata ENG, la UI parte già in inglese
 init();
 </script>
 </body>
