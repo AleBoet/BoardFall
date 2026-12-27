@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BoardFall v2.3 - A Dama Roguelike</title>
+<title>BoardFall v2.4 - A Dama Roguelike</title>
 <style>
   :root{ --light:#f0d9b5; --dark:#b58863; --gold:#f1c40f; }
   *{box-sizing:border-box; margin:0; padding:0;}
@@ -22,7 +22,7 @@
     box-shadow:0 4px 14px #000a, inset 0 1px 0 #ffffff0d;
   }
   .dot{width:14px;height:14px;border-radius:50%;display:inline-block;border:2px solid #fff5;}
-  /* --- scena 3D --- */
+  /* --- 3D scene --- */
   #stage{perspective:1100px; perspective-origin:50% 20%; margin-bottom:34px;}
   #frame{
     position:relative; border:10px solid #3a2712; border-radius:10px;
@@ -35,7 +35,7 @@
     width:min(92vw,620px); height:min(92vw,620px);
     border-radius:4px; overflow:hidden; position:relative;
   }
-  /* flash del bordo quando qualcuno mangia */
+  /* border flash when someone captures a piece */
   #flash{position:absolute; inset:-10px; border-radius:14px; pointer-events:none; opacity:0;}
   #flash.red{animation:flashRed 1s ease-out;}
   #flash.dark{animation:flashDark 1s ease-out;}
@@ -49,11 +49,11 @@
     20%{opacity:1; box-shadow:0 0 34px 10px #5dade2cc, inset 0 0 26px #5dade299;}
     100%{opacity:0; box-shadow:0 0 34px 10px #5dade200, inset 0 0 26px #5dade200;}
   }
-  /* --- proiezione di luce alla cattura --- */
+  /* --- light projection on capture --- */
   #cast{position:absolute; inset:0; pointer-events:none; opacity:0; border-radius:4px; mix-blend-mode:screen;}
   #cast.red{animation:castPulse 1.3s ease-out; background:radial-gradient(ellipse at 50% 118%, #ff6b57d9, #e74c3c00 62%);}
   #cast.dark{animation:castPulse 1.3s ease-out; background:radial-gradient(ellipse at 50% -18%, #7ec3f0d9, #5dade200 62%);}
-  /* 🍽 v2.2: pedina "mangiata" — ghost che si restringe e viene assorbito dalla pedina mangiatrice */
+  /* 🍽 v2.2: the "captured" piece — a ghost that shrinks and is absorbed by the capturing piece */
   #fx{position:absolute; inset:0; pointer-events:none; z-index:7;}
   .fxpiece{
     position:absolute; border-radius:50%; pointer-events:none;
@@ -62,15 +62,29 @@
   }
   .fxpiece.w{background:radial-gradient(circle at 35% 30%, #e57368, #c0392b 60%, #7b241c);}
   .fxpiece.b{background:radial-gradient(circle at 35% 30%, #5d7b99, #2c3e50 60%, #17202a);}
-  /* ⏳ v2.2: pill countdown del timer mossa + cronometro partita */
-  /* 🪤⏳ v2.3: riga turno — la pill timer (e il suo Stop) stanno ACCANTO al popup, non sotto */
+  /* 🎬 v2.4: sliding ghost for piece MOVES (same family as the capture ghost) */
+  .fxslide{transition:transform .22s cubic-bezier(.3,.7,.4,1); display:flex; align-items:center; justify-content:center; font-size:.6em;}
+  /* 🔥 v2.4: combo popup — rises, dances and fades away above the chain's square */
+  .comboPop{
+    position:absolute; transform:translate(-50%,-100%); pointer-events:none; z-index:9;
+    font-weight:900; font-size:clamp(.9rem,2.4vw,1.3rem); letter-spacing:1px; color:#ffd76a;
+    text-shadow:0 0 8px #e67e22, 0 2px 4px #000; animation:comboRise 1.2s ease-out forwards; white-space:nowrap;
+  }
+  @keyframes comboRise{
+    0%{opacity:0; margin-top:8px; scale:.5;}
+    25%{opacity:1; scale:1.25;}
+    60%{scale:1;}
+    100%{opacity:0; margin-top:-26px; scale:1;}
+  }
+  /* ⏳ v2.2: move-timer countdown pill + game clock */
+  /* 🪤⏳ v2.3: turn row — the timer pill (and its Stop) sit NEXT TO the popup, not below */
   #turnRow{display:flex; align-items:center; justify-content:center; gap:8px;}
   #timerPill{background:#1d0f07; padding:4px 16px; border-radius:999px; border:1px solid #d4af3755; font-weight:700; letter-spacing:.5px; white-space:nowrap;}
   #timerPill.urgent{color:#ff8a7a; border-color:#e74c3c; animation:hintPulse .8s ease infinite;}
   #timerStop{padding:4px 12px; font-size:.95rem; line-height:1.2; border-radius:999px;}
   #clockVal{font-family:Consolas,monospace; font-weight:700; background:#1d0f07; border:1px solid #d4af3755; border-radius:8px; padding:6px 10px; text-align:center; letter-spacing:1px;}
   @keyframes castPulse{0%{opacity:0;}20%{opacity:.9;}100%{opacity:0;}}
-  /* --- riflesso colorato delle pedine (50% del colore della luce) --- */
+  /* --- colored reflection on the pieces (50% of the light's color) --- */
   .piece::before{content:''; position:absolute; inset:0; border-radius:50%; opacity:0; pointer-events:none;}
   #board.litRed .piece::before{background:#e74c3c; animation:tintPulse 1.3s ease;}
   #board.litDark .piece::before{background:#5dade2; animation:tintPulse 1.3s ease;}
@@ -78,25 +92,28 @@
   .sq{position:relative; display:flex; align-items:center; justify-content:center; min-width:0; min-height:0;}
   .sq.light{background:var(--light);}
   .sq.dark{background:var(--dark);}
+  /* 🚧 v2.4: cell outside the shrinking barrier — dark with a grid pattern, no landings */
+  .sq.fenced::before{content:''; position:absolute; inset:0; pointer-events:none; z-index:1;
+    background:repeating-linear-gradient(45deg, #00000088 0 6px, transparent 6px 12px), #23180f77;}
   .sq.hl-move::after, .sq.hl-cap::after{ content:''; position:absolute; inset:0; pointer-events:none; }
   .sq.hl-move::after{box-shadow:inset 0 0 0 4px var(--gold);}
   .sq.hl-cap::after{box-shadow:inset 0 0 0 4px #e74c3c;}
-  /* 🔵 HOTFIX v1.1: gli anelli di cattura seguono il turno — azzurri per i Neri, non sempre rossi */
+  /* 🔵 HOTFIX v1.1: capture rings follow the turn — light blue for Blacks, not always red */
   #board.turnB .sq.hl-cap::after{box-shadow:inset 0 0 0 4px #5dade2;}
   .sq.sel{box-shadow:inset 0 0 0 4px #2ecc71;}
   .sq.last::before{content:''; position:absolute; inset:0; background:#f1c40f26; pointer-events:none;}
   .sq.hint::before{content:''; position:absolute; inset:0; background:#2ecc7155; pointer-events:none; animation:hintPulse 1.4s ease;}
   @keyframes hintPulse{0%,100%{opacity:.2;}50%{opacity:1;}}
-  /* --- pedine tridimensionali --- */
+  /* --- three-dimensional pieces --- */
   .piece{
     width:78%; height:78%; border-radius:50%; cursor:pointer; position:relative;
     display:flex; align-items:center; justify-content:center;
     font-size:clamp(14px,3vw,24px); user-select:none;
     transition:transform .12s, filter .3s;
     box-shadow:
-      0 2px 0 #00000035,        /* bordo sottile */
-      0 7px 0 -1px #00000040,   /* spessore del disco */
-      0 13px 16px #0009,        /* ombra proiettata */
+      0 2px 0 #00000035,        /* thin rim */
+      0 7px 0 -1px #00000040,   /* disc thickness */
+      0 13px 16px #0009,        /* cast shadow */
       inset 0 -6px 10px #00000055,
       inset 0 5px 8px #ffffff30;
   }
@@ -119,7 +136,7 @@
     0 20px 22px #000b,
     inset 0 -6px 10px #00000055,
     inset 0 5px 8px #ffffff30;}
-  /* --- pannello comandi a destra --- */
+  /* --- control panel on the right --- */
   #controls{
     position:fixed; right:14px; top:50%; transform:translateY(-50%);
     width:236px; display:flex; flex-direction:column; gap:10px;
@@ -127,7 +144,7 @@
     backdrop-filter:blur(4px); padding:14px; z-index:5; box-shadow:0 8px 24px #0008;
   }
   #controls .ctlLabel{font-size:.9rem; color:var(--gold); margin-bottom:-4px;}
-  /* 🪪 v2.3: chip compatta — mostra all'istante chi muove (umano/bot) e con che colore */
+  /* 🪪 v2.3: compact chip — instantly shows who is moving (human/bot) and with which color */
   #playerChip{font-size:.72rem; background:#1d0f07; border:1px solid #d4af3755; border-radius:999px;
     padding:2px 8px; margin-left:6px; letter-spacing:1px; white-space:nowrap;}
   #controls button, #controls select{width:100%; text-align:center;}
@@ -144,7 +161,7 @@
     padding:8px 16px; border-radius:8px; font-size:.95rem; cursor:pointer;
   }
   button:hover{background:#8a6224;}
-  /* --- popup contestuale sopra le pedine (🪤 trappola del Cacciatore, rotazione ⚜️ Paladino) --- */
+  /* --- contextual popup above the pieces (🪤 Hunter's trap, ⚜️ Paladin rotation) --- */
   .piecePop{position:absolute; z-index:8; display:flex; gap:6px; transform:translate(-50%,-112%); animation:popIn .18s ease;}
   .piecePop.below{transform:translate(-50%,14%);}
   @keyframes popIn{from{opacity:0;}to{opacity:1;}}
@@ -152,7 +169,7 @@
     border-radius:8px; padding:5px 10px; font-size:.78rem; font-weight:700; cursor:pointer; white-space:nowrap;
     box-shadow:0 4px 12px #000c;}
   .popBtn:hover{background:#5a3f18; filter:brightness(1.25);}
-  /* --- legenda dei riquadri bonus al hover su "Riquadri bonus" --- */
+  /* --- legend for the bonus tiles on hover over "Bonus tiles" --- */
   .bonusWrap{position:relative;}
   .bonusPanel{display:none; position:absolute; top:calc(100% + 8px); right:0; width:min(320px,86vw); z-index:60;
     background:#101a24f5; border:1px solid var(--gold); border-radius:10px; padding:10px 12px;
@@ -161,9 +178,9 @@
   .bpTitle{color:var(--gold); font-weight:700; margin-bottom:7px;}
   .bpRow{font-size:.8rem; line-height:1.4; color:#e8e2d4; margin-bottom:6px;}
   .bpRow b{color:#ffd97a;}
-  /* 🌿 v2.3: la legenda dei bonus è ora SEMPRE VISIBILE nel pannello comandi (niente più toggle on/off) */
+  /* 🌿 v2.3: the bonus legend is now ALWAYS VISIBLE in the control panel (no more on/off toggle) */
   .legend{background:#101a24f5; border:1px solid var(--gold); border-radius:10px; padding:10px 12px; text-align:left;}
-  /* --- HUD v2.1+: colonna Boss/pill-turno/Rossi come nel mockup --- */
+  /* --- HUD v2.1+: Boss/turn-pill/Reds column as in the mockup --- */
   #hud{display:flex; flex-direction:column; align-items:center; gap:8px; margin-bottom:4px;}
   .hp{display:flex; flex-direction:column; align-items:center; gap:7px; font-size:.88rem;
     background:#2b190d; border:1px solid #d4af3726; border-radius:10px; padding:9px 22px 11px;
@@ -174,7 +191,7 @@
   .pip.red{background:linear-gradient(180deg,#ff8a7a,#c0392b);}
   .pip.blk{background:linear-gradient(180deg,#5dade2,#2c3e50);}
   .pip.boss{width:19px; background:linear-gradient(180deg,#5dade2,#17202a); box-shadow:inset 0 2px 3px #ffffff45, inset 0 -3px 4px #00000088, 0 2px 6px #000b;}
-  /* ✨ pip dorati: la vita extra dei riquadri rinascita (non viene più troncata a 15) */
+  /* ✨ golden pips: the extra life from revival tiles (no longer capped at 15) */
   .pip.bonus{background:linear-gradient(180deg,#ffe08a,#b8860b); box-shadow:inset 0 2px 3px #ffffff77, inset 0 -3px 4px #00000066, 0 0 9px #f1c40f88;}
   .pip.lost{background:#00000045; box-shadow:inset 0 0 6px #000a; opacity:.45;}
   .pip.fall{animation:pipFall .9s ease-in forwards;}
@@ -184,7 +201,7 @@
   }
   .hp.hurt{animation:hurtShake .45s ease;}
   @keyframes hurtShake{0%,100%{transform:none;}25%{transform:translateX(-5px);}75%{transform:translateX(5px);}}
-  /* --- Il Colosso: pedina gigante 2×2 --- */
+  /* --- The Colossus: giant 2×2 piece --- */
   .bossPiece{
     position:absolute; z-index:4; border-radius:18%; pointer-events:none;
     display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4%;
@@ -199,7 +216,7 @@
       inset 0 10px 14px #ffffff26;
     transition:left .45s ease, top .45s ease;
   }
-  /* illuminazione al danno: stesso velo delle pedine (tintPulse al 50%) */
+  /* lighting on damage: same veil as the pieces (tintPulse at 50%) */
   .bossPiece::before{content:''; position:absolute; inset:0; border-radius:inherit; background:#e74c3c; opacity:0; pointer-events:none;}
   .bossPiece.hit::before{animation:tintPulse 1.3s ease;}
   .bossPiece>span{position:relative; z-index:1;}
@@ -211,7 +228,7 @@
     0 38px 40px #000d,
     inset 0 -12px 18px #00000099,
     inset 0 10px 14px #ffffff26;}
-  /* telegrafo dell'attacco del Colosso */
+  /* Colossus attack telegraph */
   .sq.boss-warn::after{
     content:''; position:absolute; inset:0; pointer-events:none;
     box-shadow:inset 0 0 0 4px #e74c3c, inset 0 0 18px #e74c3c99;
@@ -221,11 +238,11 @@
   /* --- riquadri verdi bonus --- */
   .sq.green{background:#2ecc7133 !important; box-shadow:inset 0 0 0 2px #2ecc7199, inset 0 0 14px #2ecc7155;}
   .gbadge{position:absolute; top:2px; right:3px; font-size:.8rem; z-index:3; pointer-events:none; filter:drop-shadow(0 1px 2px #000a);}
-  /* 🪤 trappole visibili: badge in basso a sinistra +alone ambrato sulla casella */
+  /* 🪤 visible traps: badge at the bottom left + amber halo on the square */
   .tbadge{top:auto; bottom:2px; right:auto; left:3px; font-size:.7rem;}
   .sq.trapped{box-shadow:inset 0 0 0 2px #e67e2255, inset 0 0 14px #e67e2233;}
   .piece.shielded{filter:drop-shadow(0 0 7px #2ecc71);}
-  /* --- riquadri speciali: cacciatore (marrone) e paladino (argento) --- */
+  /* --- special tiles: hunter (brown) and paladin (silver) --- */
   .sq.brownsp{background:#8b5a2b59 !important; box-shadow:inset 0 0 0 2px #c89b5a99, inset 0 0 14px #8b5a2b77;}
   .sq.silversp{background:#d5dbdb3d !important; box-shadow:inset 0 0 0 2px #ecf0f199, inset 0 0 14px #ffffff55;}
   .hbadge{position:absolute; top:2px; left:3px; font-size:.75rem; z-index:3; pointer-events:none; filter:drop-shadow(0 1px 2px #000a);}
@@ -234,7 +251,7 @@
   .piece.pal:hover{transform:scale(1.22) translateY(-2px);}
   .piece.frozen{filter:grayscale(.75) brightness(.85) drop-shadow(0 0 6px #e67e22);}
   .sq.trap-target::after{content:''; position:absolute; inset:0; box-shadow:inset 0 0 0 4px #e67e22; animation:hintPulse 1.2s ease infinite; pointer-events:none;}
-  /* --- chat delle mangiate --- */
+  /* --- capture chat --- */
   #chat{
     position:fixed; left:14px; top:50%; transform:translateY(-50%);
     width:236px; max-height:62vh; display:flex; flex-direction:column;
@@ -250,7 +267,7 @@
   }
   .chatMsg.w{border-left-color:#e74c3c;}
   .chatMsg.b{border-left-color:#5dade2;}
-  /* 💬 v2.3: la cronaca diventa una chat — Bot a SINISTRA, Giocatore a DESTRA, sistema centrato */
+  /* 💬 v2.3: the chronicle becomes a chat — Bot on the LEFT, Player on the RIGHT, system centered */
   .chatMsg.fromBot{align-self:flex-start; border-bottom-left-radius:2px;}
   .chatMsg.fromYou{align-self:flex-end; text-align:right; border-left:none;
     border-right:3px solid var(--gold); border-radius:12px 12px 2px 12px;
@@ -262,7 +279,7 @@
   @keyframes msgIn{from{opacity:0; transform:translateX(-14px);}to{opacity:1; transform:none;}}
   @keyframes msgInR{from{opacity:0; transform:translateX(14px);}to{opacity:1; transform:none;}}
   @media (max-width:1020px){ #chat{display:none;} }
-  /* --- v2.0: bandierine lingua, badge "!" cattura, Arciere --- */
+  /* --- v2.0: language flags, capture "!" badge, Archer --- */
   .flag{font-size:.95em; vertical-align:-1px;}
   .capBadge{
     position:absolute; top:0; right:0; z-index:6; pointer-events:none;
@@ -274,11 +291,31 @@
   }
   @keyframes capPulse{0%,100%{transform:scale(1);}50%{transform:scale(1.18);}}
   .bossPiece.archer{border-radius:50%;}
+
+  /* 🏆 v2.4: wave of light in the winner's color + central KO/Victory banner */
+  #finale{position:fixed; inset:0; display:none; align-items:center; justify-content:center; pointer-events:none; z-index:40;}
+  #finale.on{display:flex;}
+  #finaleRing{position:absolute; width:60px; height:60px; border-radius:50%; border:8px solid #e74c3c; box-shadow:0 0 60px 25px #e74c3c99, inset 0 0 40px 10px #e74c3c66; opacity:0;}
+  #finale.on #finaleRing{animation:waveOut 1.7s ease-out forwards;}
+  #finale.ringBlue #finaleRing{border-color:#5dade2; box-shadow:0 0 60px 25px #5dade299, inset 0 0 40px 10px #5dade266;}
+  @keyframes waveOut{
+    0%{transform:scale(0); opacity:.95;}
+    70%{opacity:.5;}
+    100%{transform:scale(36); opacity:0;}
+  }
+  #finaleBanner{
+    position:relative; padding:18px 42px; border-radius:16px; font-size:clamp(1.4rem,4vw,2.6rem);
+    font-weight:900; letter-spacing:2px; text-align:center; color:#fff; max-width:80vw;
+    background:#000000a8; border:2px solid var(--gold); box-shadow:0 10px 40px #000c;
+    opacity:0; animation:bannerPop .7s cubic-bezier(.3,1.4,.5,1) .55s forwards;
+  }
+  @keyframes bannerPop{from{transform:scale(.2); opacity:0;}to{transform:scale(1); opacity:1;}}
+
 </style>
 </head>
 <body>
 <h1>♛ BOARD FALL ♛</h1>
-<div class="subtitle"><span data-i18n="tagline">A Dama Roguelike</span> <span class="version">v2.3</span></div>
+<div class="subtitle"><span data-i18n="tagline">A Dama Roguelike</span> <span class="version">v2.4</span></div>
 
 <div id="hud">
   <div class="hp blk" id="hpBlkBox"><span id="blkLabel">⚫ Neri</span><div class="pips" id="pipsB"></div></div>
@@ -301,6 +338,9 @@
   <div id="flash"></div>
   <div id="fx"></div>
 </div></div>
+
+<!-- 🏆 v2.4: winner's light wave + central KO/Victory banner -->
+<div id="finale"><div id="finaleRing"></div><div id="finaleBanner"></div></div>
 
 <div id="controls">
   <div class="ctlLabel"><span data-i18n="playersLbl">👥 Giocatori</span> <span id="playerChip" title=""></span></div>
@@ -325,6 +365,12 @@
     <option value="1100" selected data-i18n="spdNormal">Normale 🐢</option>
     <option value="2400" data-i18n="spdSlow">Lento 🧠</option>
   </select>
+  <div class="ctlLabel" data-i18n="aiDiffLbl">🎚️ Difficoltà computer</div>
+  <select id="aiDiff">
+    <option value="facile" data-i18n="aiFacile">Semplice 😊</option>
+    <option value="medio" selected data-i18n="aiMedio">Medio ⚔️</option>
+    <option value="difficile" data-i18n="aiDifficile">Difficile 😈</option>
+  </select>
   <div class="ctlLabel" data-i18n="moveTimerLbl">⏳ Timer mossa</div>
   <select id="moveTimer">
     <option value="0" selected data-i18n="mtOff">Spento</option>
@@ -347,32 +393,36 @@
 </div>
 
 <script>
-const N = 10;                 // Dama internazionale 10×10
-let BASEHP = 20;              // vita base per lato = pedine iniziali (20 in modalità standard, 12 nel Mini-Boss)
+const N = 10;                 // International checkers 10×10
+let BASEHP = 20;              // base HP per side = starting pieces (20 in standard mode, 12 in Mini-Boss)
 let board, turn, selected, legalMoves, mustContinueFrom, gameOver, caps, history, lastMove;
-/* --- riquadri verdi bonus --- */
+/* 🔥 v2.4: counter of multiple captures in the same chain (for the combo popup) */
+let comboN=0;
+/* --- bonus green tiles --- */
 let greens={}, shields=new Set(), greenMode=true, hpBonus={w:0,b:0};
-/* --- cacciatore e paladino --- */
+/* --- hunter and paladin --- */
 let hunters=new Set(), trapCool=new Map(), traps={}, frozen=new Map(), paladins={}, trapMode=null, retrieveMode=false;
-/* ⏳ v2.2: timer mossa a scadenza + cronometro partita */
+/* ⏳ v2.2: expiring move timer + game clock */
 let turnTimerId=null, turnLeft=0, clockId=null, clockStart=Date.now();
-/* popup contestuale sopra la pedina selezionata: {r,c,kind:'trap'|'pal'} */
+/* contextual popup above the selected piece: {r,c,kind:'trap'|'pal'} */
 let piecePop=null;
-/* --- 👹 Mini-Boss: Il Colosso --- */
+/* --- 👹 Mini-Boss: The Colossus --- */
 let boss=null, bossHitThisTurn=false, prevBossHp=10, winText=null;
+/* 🏆 v2.4: who won and what the celebration is called (win|ko) — reset at init/undo */
+let finaleSpec=null, finaleDone=false;
 function modeNow(){
-  const b=document.getElementById('bossModeSel').value;   // il mini-boss scelto sostituisce gli avversari umani/AI
+  const b=document.getElementById('bossModeSel').value;   // the chosen mini-boss replaces the human/AI opponents
   if(b==='boss') return 'boss';
   if(b==='archer') return 'archer';
   return document.getElementById('playerMode').value;
 }
-/* 🔴 modalità boss = Colosso (2×2) o Arciere (1×1): i Rossi muovono sempre, il Nero ha HP */
+/* 🔴 boss mode = Colossus (2×2) or Archer (1×1): Reds always move, Black has HP */
 function isBoss(){ const m=modeNow(); return m==='boss'||m==='archer'; }
 
-/* ---------- 🌍 i18n: lingua ITA / ENG ---------- */
+/* ---------- 🌍 i18n: ITA / ENG language ---------- */
 let LANG = 'it';
 try{ if(localStorage.getItem('bf-lang')==='en') LANG='en'; }catch(e){}
-/* ✨ v2.3: luci di cattura on/off (persistito) */
+/* ✨ v2.3: capture lights on/off (persisted) */
 let lightsOn = true;
 try{ if(localStorage.getItem('bf-lights')==='off') lightsOn=false; }catch(e){}
 
@@ -400,9 +450,13 @@ const STR = {
     againCapture:' — cattura di nuovo!', forcedCapture:' (cattura obbligatoria!)',
     aiThinking:'Il computer sta pensando…', hintMsg:'💡 Mossa suggerita evidenziata in verde',
     winRed:'🏆 Vince il team Rosso!', winBlack:'🏆 Vince il team Nero!',
+    koBanner:'💀 KO! Il boss ha vinto… la scacchiera piange.',
+    /* 🔥 v2.4 popup combo */
+    comboPop:'COMBO x{n}! 🔥',
+    barrierWarn:'🚧 ANTICAMPAMENTO! La palizzata si stringe: {n} anelli esterni ora sono FUORI GUERRA — verso il centro, i campeggiatori!',
     winColossus:'🏆 HAI SCONFITTO IL COLOSSO! 👑✨', winArcher:"🏆 HAI ABBATTUTO L'ARCIERE! 🏹✨",
     bossNameColossus:'il Colosso', bossNameArcher:"l'Arciere",
-    bossGenColossus:'del Colosso', bossGenArcher:"dell'Arciere",   // forme "di..." grammaticali (v2.1: "attacco di il Colosso" ✗)
+    bossGenColossus:'del Colosso', bossGenArcher:"dell'Arciere",   // grammatical "of..." forms (v2.1: "attacco di il Colosso" ✗)
     loseSwept:'💀 {b} ha spazzato via tutto: hai perso!',
     loseHP:'💀 HP a zero: hai perso contro {b}!',
     loseNoMoves:'💀 {b} ha reso ogni mossa impossibile: hai perso!',
@@ -477,6 +531,8 @@ const STR = {
     trapRecallBtn:'🪤 Recupera trappola',
     trapRecallHint:'🪤 Modalità recupero: clicca una TUA trappola 🪤 sulla scacchiera per riprenderla…',
     moveTimerLbl:'⏳ Timer mossa', mtOff:'Spento ⏹', mt15:'15 secondi ⚡', mt30:'30 secondi', mt60:'60 secondi',
+    /* 🎚️ v2.4 */
+    aiDiffLbl:'🎚️ Difficoltà computer', aiFacile:'Semplice 😊', aiMedio:'Medio ⚔️', aiDifficile:'Difficile 😈',
     timerOut:'⏳ Tempo scaduto! Mossa automatica a sorte… il cronometro non aspetta.',
     /* 🪤⏳ v2.3 */
     frozenPass:'🧊 Tutte le pedine {c} sono congelate dal ghiaccio: il turno viene saltato, ma la partita va avanti!',
@@ -510,6 +566,9 @@ const STR = {
     againCapture:' — capture again!', forcedCapture:' (mandatory capture!)',
     aiThinking:'The computer is thinking…', hintMsg:'💡 Suggested move highlighted in green',
     winRed:'🏆 Red Team wins!', winBlack:'🏆 Black Team wins!',
+    koBanner:'💀 KO! The boss wins… the board weeps.',
+    comboPop:'COMBO x{n}! 🔥',
+    barrierWarn:'🚧 ANTI-CAMPING! The fence tightens: {n} outer ring(s) are now OFF-LIMITS — toward the center, campers!',
     winColossus:'🏆 YOU DEFEATED THE COLOSSUS! 👑✨', winArcher:'🏆 YOU TOPPLED THE ARCHER! 🏹✨',
     bossNameColossus:'the Colossus', bossNameArcher:'the Archer',
     bossGenColossus:"of the Colossus", bossGenArcher:"of the Archer",   // v2.1: same genitive fix as IT
@@ -587,6 +646,8 @@ const STR = {
     trapRecallBtn:'🪤 Recall trap',
     trapRecallHint:'🪤 Recall mode: click YOUR 🪤 trap on the board to take it back…',
     moveTimerLbl:'⏳ Move timer', mtOff:'Off ⏹', mt15:'15 seconds ⚡', mt30:'30 seconds', mt60:'60 seconds',
+    /* 🎚️ v2.4 */
+    aiDiffLbl:'🎚️ Computer difficulty', aiFacile:'Easy 😊', aiMedio:'Medium ⚔️', aiDifficile:'Hard 😈',
     timerOut:'⏳ Time up! Random auto-move… the clock waits for no one.',
     /* 🪤⏳ v2.3 */
     frozenPass:'🧊 Every {c} piece is frozen solid: the turn is skipped, but the game goes on!',
@@ -604,7 +665,7 @@ function T(key, vars){
   return s.replace(/\{(\w+)\}/g, (m, k) => (vars && vars[k] !== undefined) ? vars[k] : m);
 }
 
-/* ---------- chat delle mangiate ---------- */
+/* ---------- capture chat ---------- */
 function chatMsg(captor, victimKing, chain){
   const who = captor==='w' ? T('ilRosso') : T('ilNero');
   const pezzo = victimKing ? T('unaDama') : T('unaPedina');
@@ -613,12 +674,12 @@ function chatMsg(captor, victimKing, chain){
   if(chain) t += T('chainSuffix');
   const el=document.createElement('div');
   el.className='chatMsg '+captor;
-  /* 💬 v2.3: bolle a due lati — chi mangia è un BOT → sinistra (fromBot);
-     è il giocatore umano → destra (fromYou). Boss mode: solo Rossi umani → destra.
-     PvP: i due umani si alternano in colonne (Rosso a destra, Nero a sinistra). */
+  /* 💬 v2.3: two-sided bubbles — whoever captures is a BOT → left (fromBot);
+     the human player → right (fromYou). Boss mode: only human Reds → right.
+     PvP: the two humans alternate in columns (Red on the right, Black on the left). */
   const bot=aiSide();
   el.classList.add(bot ? (bot===captor?'fromBot':'fromYou') : (captor==='w'?'fromYou':'fromBot'));
-  el.dataset.n = caps.w + caps.b; // numero di mangiate cumulative al momento del messaggio
+  el.dataset.n = caps.w + caps.b; // number of cumulative captures at the time of the message
   el.textContent=t;
   const log=document.getElementById('chatLog');
   log.appendChild(el);
@@ -626,7 +687,7 @@ function chatMsg(captor, victimKing, chain){
   log.scrollTop=log.scrollHeight;
 }
 
-/* pool di frasi ironiche, per lingua */
+/* pool of ironic phrases, per language */
 const POOL = {
   pedina:{ it:STR.it.fPedina, en:STR.en.fPedina },
   dama:{ it:STR.it.fdama, en:STR.en.fdama },
@@ -635,13 +696,13 @@ const POOL = {
 };
 function pickFrase(kind){ const pool = POOL[kind][LANG] || POOL[kind].it; return pool[Math.floor(Math.random()*pool.length)]; }
 
-/* applica la lingua a tutta la UI statica + etichette dinamiche */
+/* apply the language to all static UI + dynamic labels */
 function applyLang(){
   document.documentElement.lang = LANG;
   document.querySelectorAll('[data-i18n]').forEach(el=>{ el.textContent = T(el.dataset.i18n); });
   document.querySelectorAll('[data-i18n-html]').forEach(el=>{ el.innerHTML = T(el.dataset.i18nHtml); });
   const tdb=document.getElementById('tdBtn'); if(tdb) tdb.textContent = document.body.classList.contains('td') ? T('tdOn') : T('tdOff');
-  /* ✨⏹ v2.3: etichette dinamiche (luci + tooltip Stop) seguono la lingua */
+  /* ✨⏹ v2.3: dynamic labels (lights + Stop tooltip) follow the language */
   if(typeof refreshLightsBtn==='function') refreshLightsBtn();
   const tsb=document.getElementById('timerStop'); if(tsb) tsb.title=T('timerStopTip');
   if(typeof board!=='undefined' && board){ setBlkLabel(); updateStatus(); render(); }
@@ -649,7 +710,7 @@ function applyLang(){
 function setBlkLabel(){
   const m=modeNow();
   document.getElementById('blkLabel').textContent = m==='boss' ? T('blkColossus') : m==='archer' ? T('blkArcher') : T('blk');
-  /* 🪪 v2.3: chip compatta accanto a "Giocatori" — chi è umano, chi bot, con che colore */
+  /* 🪪 v2.3: compact chip next to "Players" — who is human, who is bot, with which color */
   const chip=document.getElementById('playerChip');
   if(chip) chip.textContent =
     m==='ai-white' ? '🧑🔴 vs 🤖⚫' :
@@ -665,29 +726,33 @@ const statusDot = document.querySelector('.dot');
 function init(){
   const bossMode = isBoss();
   board = Array.from({length:N},()=>Array(N).fill(null));
-  boss=null;                                  // 🔴 sempre ripulito: switching modalità non lascia il Colosso in board
+  boss=null;                                  // 🔴 always cleaned up: switching modes doesn't leave the Colossus on the board
   if(bossMode){
-    // 👹 setup Mini-Boss: 12 pedine rosse in basso (righe 7-9), il Colosso 2×2 in alto
+    // 👹 Mini-Boss setup: 12 red pieces at the bottom (rows 7-9), the 2×2 Colossus at the top
     for(const r of [7,8,9]) for(let c=1;c<=8;c++) if((r+c)%2===1) board[r][c]='w';
     if(modeNow()==='archer'){
-      /* 🏹 L'Arciere: pedina 1×1 MOBILE a metà campo — ciclo sposta/telegrafa/spara
-         (salvi diagonale ↔ linea retta) con telegrafo sempre visibile */
+      /* 🏹 The Archer: MOBILE 1×1 piece in mid-field — move/telegraph/shoot cycle
+         (alternating diagonal ↔ straight line) with an always-visible telegraph */
       boss = { kind:'archer', r:2, c:5, hp:8, maxHp:8, nextAttack:null, pattern:'diag', phase:'move' };
     } else {
       boss = { kind:'colossus', r:1, c:4, hp:10, maxHp:10, cooldown:2, nextAttack:null, dir:1 };
     }
   } else {
-    // modalità standard: 4 righe di pedine per lato (20 per giocatore)
+    // standard mode: 4 rows of pieces per side (20 per player)
     for(let r=0;r<4;r++) for(let c=0;c<N;c++) if((r+c)%2===1) board[r][c]='b';
     for(let r=N-4;r<N;r++) for(let c=0;c<N;c++) if((r+c)%2===1) board[r][c]='w';
   }
   turn='w'; selected=null; legalMoves=[]; mustContinueFrom=null; gameOver=false; winText=null;
+  finaleSpec=null; finaleDone=false;   // 🏆 v2.4: the celebration starts from scratch every game
+  document.getElementById('finale').className='';   // ...and the curtain really falls away this time
+  comboN=0;                            // 🔥 v2.4
+  barrier=0; stallTurns=0;             // 🚧 v2.4: barrier reopened to the whole board
   caps={w:0,b:0}; history=[]; lastMove=null;
-  BASEHP = bossMode ? 12 : 20;   // ❤️ la vita HUD coincide ORA con le pedine realmente in gioco (bug v2.0: era fissa a 15)
+  BASEHP = bossMode ? 12 : 20;   // ❤️ the HUD life now MATCHES the pieces actually in play (v2.0 bug: it was fixed at 15)
   greens={}; shields=new Set(); hpBonus={w:0,b:0};
-  hunters=new Set(); trapCool=new Map(); traps={}; frozen=new Map(); paladins={}; trapMode=null; retrieveMode=false;   // v2.2: hunterUsed → trapCool (cooldown per pezzo)
+  hunters=new Set(); trapCool=new Map(); traps={}; frozen=new Map(); paladins={}; trapMode=null; retrieveMode=false;   // v2.2: hunterUsed → trapCool (cooldown per piece)
   bossHitThisTurn=false; prevBossHp = boss ? boss.hp : BASEHP;
-  // HUD: nel Mini-Boss i Neri diventano il Colosso (pips neri dedicati)
+  // HUD: in Mini-Boss the Blacks become the Colossus (dedicated black pips)
   setBlkLabel();
   buildPips();
   prevHp={w:BASEHP, b:BASEHP};
@@ -709,26 +774,33 @@ function isKing(p){ return p==='W'||p==='B'; }
 function ownDir(c){ return c==='w' ? -1 : 1; }
 function inB(r,c){ return r>=0&&r<N&&c>=0&&c<N; }
 
+/* 🚧 v2.4 ANTI-CAMPING: queens+shields huddled in the corners can no longer
+   "camp": every so often, after HALF-TURNS without captures, the barrier tightens and closes
+   one perimeter ring (cells outside are NOT landable; jumps over them remain fine). */
+let barrier=0, stallTurns=0;
+const BARRIER_STEPS=[24,40,56];           // dry half-turns → ring 1, then 2, then 3 (max)
+function barrierBlocked(r,c){ return Math.min(r,c,N-1-r,N-1-c) < barrier; }
+
 function movesFor(r,c){
   const p = board[r][c]; if(!p) return {moves:[],caps:[]};
-  if(frozen.has(r+','+c)) return {moves:[],caps:[]};   // 🪤 pedina bloccata dalla trappola
+  if(frozen.has(r+','+c)) return {moves:[],caps:[]};   // 🪤 piece blocked by the trap
   const col = pieceColor(p), king = isKing(p);
-  const isPal = !!paladins[r+','+c];                   // ⚜️ paladino: non mangia, fa solo da muro
-  // pedina: solo in avanti; dama: in tutte le diagonali, ma sempre di una casella
+  const isPal = !!paladins[r+','+c];                   // ⚜️ paladin: does not capture, only acts as a wall
+  // piece: forward only; king: in all diagonals, but always one square
   const dirs = king ? [[-1,-1],[-1,1],[1,-1],[1,1]] : [[ownDir(col),-1],[ownDir(col),1]];
   const moves=[], caps=[];
   for(const [dr,dc] of dirs){
-    const r1=r+dr,c1=c+dc;       // casella adiacente (o pezzo saltato)
+    const r1=r+dr,c1=c+dc;       // adjacent square (or jumped piece)
     if(!inB(r1,c1)) continue;
-    if(boss && bossCells().some(([br,bc])=>br===r1&&bc===c1)) continue; // 👹 il Colosso è un muro invalicabile
-    if(!board[r1][c1]) moves.push({r:r1,c:c1});
+    if(boss && bossCells().some(([br,bc])=>br===r1&&bc===c1)) continue; // 👹 the Colossus is an impassable wall
+    if(!board[r1][c1]){ if(!barrierBlocked(r1,c1)) moves.push({r:r1,c:c1}); }   // 🚧 v2.4: no landings inside the barrier
     else if(!isPal && pieceColor(board[r1][c1])!==col){
       const vp=paladins[r1+','+c1];
-      // lo scudo del paladino copre un solo lato: l'attacco da lì viene bloccato
+      // the paladin's shield covers only one side: an attack from there is blocked
       if(vp && ((dc<0&&vp==='R')||(dc>0&&vp==='L'))) continue;
-      const r2=r1+dr,c2=c1+dc;   // atterraggio oltre il pezzo avversario
-      // 👹 guard: in modalità classica boss===null, bossCells() esploderebbe (bug "pedini ferme")
-      if(inB(r2,c2)&&!board[r2][c2]&&(!boss||!bossCells().some(([br,bc])=>br===r2&&bc===c2))) caps.push({r:r2,c:c2,cr:r1,cc:c1});
+      const r2=r1+dr,c2=c1+dc;   // landing beyond the enemy piece
+      // 👹 guard: in classic mode boss===null, bossCells() would explode ("frozen pieces" bug)
+      if(inB(r2,c2)&&!board[r2][c2]&&!barrierBlocked(r2,c2)&&(!boss||!bossCells().some(([br,bc])=>br===r2&&bc===c2))) caps.push({r:r2,c:c2,cr:r1,cc:c1});   // 🚧 v2.4: a landing outside the barrier doesn't count
     }
   }
   return {moves,caps};
@@ -754,17 +826,17 @@ function applyPiece(mv){
   board[mv.r][mv.c]=p;
 }
 
-/* 💡 luce alla cattura: un unico punto di verità per flash, proiezione e riflesso.
-   Il colore dipende da chi mangia (rosso → #e74c3c, nero → azzurro). Un timer condiviso
-   evita che il timeout di una luce precedente spenga quella successiva (o viceversa). */
+/* 💡 light on capture: a single source of truth for flash, projection and reflection.
+   The color depends on who captures (red → #e74c3c, black → light blue). A shared timer
+   prevents a previous light's timeout from killing the next one (or vice versa). */
 let lightTimer=null;
-function clearCaptureLights(){   // v2.1: spegne subito la luce cattura residua del turno prima
+function clearCaptureLights(){   // v2.1: immediately turns off the leftover capture light from the previous turn
   if(lightTimer){ clearTimeout(lightTimer); lightTimer=null; }
   boardEl.classList.remove('litRed','litDark');
 }
 function captureLight(captorColor){
-  /* ✨ v2.3: toggle "Rimuovi luci sfarfallanti" (persistito in bf-lights) — spenti,
-     niente flash né accensione della scacchiera; la partita non cambia nemmeno di un pixel. */
+  /* ✨ v2.3: "Remove flickering lights" toggle (persisted in bf-lights) — when off,
+     no flashes nor board lighting; the game doesn't change by a single pixel. */
   if(!lightsOn) return;
   const cls = captorColor==='w' ? ['red','litRed'] : ['dark','litDark'];
   const fl=document.getElementById('flash');
@@ -779,12 +851,16 @@ function captureLight(captorColor){
 function doMove(mv){
   history.push(JSON.stringify({board,turn,caps,mustContinueFrom,selected,legalMoves,lastMove,greens,shields:[...shields],hpBonus,hunters:[...hunters],trapCool:[...trapCool.entries()],traps,frozen:[...frozen.entries()],paladins,boss:boss?{...boss,nextAttack:boss.nextAttack?[...boss.nextAttack]:null}:null,bossHit:bossHitThisTurn}));
   lastMove={from:mv.from,to:[mv.r,mv.c]};
-  // stati della pedina che si muove (scudo, froze, cacciatore, paladino) la seguono dove atterra
+  /* 🎬 v2.4: sliding ghost before applyPiece empties the starting square */
+  const movP=board[mv.from[0]][mv.from[1]];
+  if(movP) moveAnim(mv.from[0],mv.from[1],mv.r,mv.c,pieceColor(movP),isKing(movP));
+  // the moving piece's states (shield, frozen, hunter, paladin) follow it where it lands
   const fk=mv.from[0]+','+mv.from[1], dk=mv.r+','+mv.c;
+  if(!mustContinueFrom) comboN=0;   // 🔥 v2.4: new sequence → the combo counter restarts from zero
   const hadShield=shields.delete(fk);
   const fzTurns=frozen.get(fk); frozen.delete(fk);
   const wasHunter=hunters.delete(fk);
-  const cd=trapCool.get(fk); trapCool.delete(fk);      // v2.2: il cooldown trappola segue la pedina
+  const cd=trapCool.get(fk); trapCool.delete(fk);      // v2.2: the trap cooldown follows the piece
   const palSide=paladins[fk]; delete paladins[fk];
   applyPiece(mv);
   if(hadShield) shields.add(dk);
@@ -794,23 +870,26 @@ function doMove(mv){
   if(palSide) paladins[dk]=palSide;
   let absorbed=false;
   if(mv.cr!==undefined && shields.has(mv.cr+','+mv.cc)){
-    // 🛡 lo scudo absorbe la mangiata: la pedina bersaglio sopravvive
+    // 🛡 the shield absorbs the capture: the target piece survives
     shields.delete(mv.cr+','+mv.cc);
     absorbed=true;
     chatSys(T('shieldAbsorb'));
   }
-  if(mv.cr===undefined) clearCaptureLights();   // 🔴 v2.1: mossa semplice → spegne la luce rossa/azzurra residua di un turno prima (bug: pedina nera che si muoveva "accendeva" il rosso)
+  if(mv.cr===undefined) clearCaptureLights();   // 🔴 v2.1: simple move → turns off the leftover red/light-blue light from a previous turn (bug: a black piece moving would "light up" the red one)
   if(mv.cr!==undefined && !absorbed){
-    const victimKing = isKing(board[mv.cr][mv.cc]); // info prima della rimozione
-    /* 🍽 v2.2: la pedina mangiata non sparisce — ghost che si restringe e viene assorbito */
+    const victimKing = isKing(board[mv.cr][mv.cc]); // info before removal
+    /* 🍽 v2.2: the captured piece doesn't disappear — a ghost that shrinks and is absorbed */
     absorbAnim(mv.cr,mv.cc, mv.r,mv.c, pieceColor(board[mv.cr][mv.cc]));
     board[mv.cr][mv.cc]=null;
     const captor=pieceColor(board[mv.r][mv.c]);
     caps[captor]++;
-    captureLight(captor);   // flash + proiezione + riflesso nel colore di chi mangia
-    // 🪤 HOTFIX v1.1: la trappola scatta PRIMA di calcolare eventuali catene —
-    // se scatta, la combo si interrompe qui (prima era dopo: la pedina mangiava
-    // tutta la catena e si bloccava solo alla fine).
+    /* 🔥 v2.4: comboPopup x2, x3… when the same chain captures multiple pieces */
+    comboN++; if(comboN>=2) comboPopup(comboN, mv.r, mv.c);
+    stallTurns=0;                          // 🚧 v2.4: one capture resets the camping turns
+    captureLight(captor);   // flash + projection + reflection in the capturer's color
+    // 🪤 HOTFIX v1.1: the trap snaps BEFORE computing any chains —
+    // if it snaps, the combo is interrupted here (it used to be after: the piece ate
+    // the whole chain and only got stuck at the end).
     trapCheck(mv.r,mv.c);
     const fzNow = frozen.has(mv.r+','+mv.c);
     const more = fzNow ? [] : movesFor(mv.r,mv.c).caps;
@@ -820,22 +899,22 @@ function doMove(mv){
       selected={r:mv.r,c:mv.c};
       legalMoves=more.map(x=>({...x,from:[mv.r,mv.c]}));
       greenLanding(mv.r,mv.c);
-      bossTouch(mv);                       // 👹 anche le catture in catena colpiscono il Colosso
+      bossTouch(mv);                       // 👹 chained captures also hit the Colossus
       render(); updateStatus();
       maybeAIChain();
       return;
     }
   }
   trapCheck(mv.r,mv.c);
-  /* 🛡 v2.3 BUGFIX: lo scudo ha assorbito la mangiata — ma se da qui si può catturare
-     ANCORA, la catena di combo continua sulla pedina successiva (prima il turno moriva
-     qui anche a catena disponibile). Chi è congelato dalla trappola non continua. */
+  /* 🛡 v2.3 BUGFIX: the shield absorbed the capture — but if another capture is possible
+     from here, the combo chain continues on the next piece (before, the turn ended
+     here even when a chain was available). Whoever is frozen by the trap doesn't continue. */
   if(absorbed && !gameOver){
     const fzNow=frozen.has(mv.r+','+mv.c);
     const more=fzNow?[]:movesFor(mv.r,mv.c).caps;
     if(more.length){
       greenLanding(mv.r,mv.c);
-      bossTouch(mv);                       // 👹 anche l'atterraggio post-assorbimento può colpire il boss
+      bossTouch(mv);                       // 👹 the post-absorption landing can also hit the boss
       mustContinueFrom={r:mv.r,c:mv.c};
       selected={r:mv.r,c:mv.c};
       legalMoves=more.map(x=>({...x,from:[mv.r,mv.c]}));
@@ -845,27 +924,27 @@ function doMove(mv){
     }
   }
   greenLanding(mv.r,mv.c);
-  bossTouch(mv);                          // 👹 1 danno se atterra a contatto con il Colosso
+  bossTouch(mv);                          // 👹 1 damage if it lands in contact with the Colossus
   mustContinueFrom=null; selected=null; legalMoves=[];
   endTurn();
 }
 
-/* ---------- 👹 Il Colosso: mechaniche ---------- */
+/* ---------- 👹 The Colossus: mechanics ---------- */
 function bossCells(){
   const out=[];
-  if(boss.kind==='archer') return [[boss.r,boss.c]];   // 🏹 l'Arciere occupa una sola casella
+  if(boss.kind==='archer') return [[boss.r,boss.c]];   // 🏹 the Archer occupies a single square
   for(let dr=0;dr<2;dr++)for(let dc=0;dc<2;dc++) out.push([boss.r+dr,boss.c+dc]);
   return out;
 }
 function adjacentToBoss(r,c){
   return bossCells().some(([br,bc])=>Math.abs(br-r)<=1&&Math.abs(bc-c)<=1);
 }
-/* una pedina che termina un movimento/cattura adiacente al perimetro 2×2 infligge 1 danno */
+/* a piece that ends a move/capture adjacent to the 2×2 perimeter deals 1 damage */
 function bossTouch(mv){
   if(!isBoss()||!boss||gameOver) return;
-  // Nel Mini-Boss muove sempre UNA sola pedina per turno: il limite "1 colpo per pedina"
-  // coincide con "1 colpo per turno", tracciato con un flag — niente ambiguità tra caselle
-  // di partenza, doppi salti in catena o pedini diverse che passano dalla stessa casella.
+  // In Mini-Boss only ONE piece moves per turn: the "1 hit per piece" limit
+  // coincides with "1 hit per turn", tracked with a flag — no ambiguity between starting
+  // squares, double jumps in chains, or different pieces passing through the same square.
   if(bossHitThisTurn) return;
   if(!adjacentToBoss(mv.r,mv.c)) return;
   bossHitThisTurn=true;
@@ -877,26 +956,26 @@ function bossTouch(mv){
 function damageBoss(n){
   if(!boss) return;
   boss.hp=Math.max(0,boss.hp-n);
-  // flash di luce cremisi + riflesso sulle pedine, come una cattura
-  captureLight('w');   // rosso: il Colosso è un lato "nero" e subisce danno
-  // il Colosso si illumina come le pedine quando riceve danno
+  // crimson light flash + reflection on the pieces, like a capture
+  captureLight('w');   // red: the Colossus is a "black" side and takes damage
+  // the Colossus lights up like the pieces when it takes damage
   const bp=document.querySelector('.bossPiece');
   if(bp){ bp.classList.remove('hit'); void bp.offsetWidth; bp.classList.add('hit'); }
   shakeBox('hpBlkBox');
-  if(boss.hp<=0){ winText = boss.kind==='archer' ? T('winArcher') : T('winColossus'); gameOver=true; render(); updateStatus('end'); } // v2.1: ridisegna subito — la pedina scompare dalla scacchiera
+  if(boss.hp<=0){ winText = boss.kind==='archer' ? T('winArcher') : T('winColossus'); finaleSpec={winner:'w',kind:'win'}; gameOver=true; render(); updateStatus('end'); } // v2.1: redraw immediately — the piece disappears from the board
 }
 function bossAct(){
   if(!boss||gameOver) return;
-  if(boss.kind==='archer'){ archerAct(); return; }   // 🏹 v2.1: l'Arciere si muove, telegrafa e spara a turni alternati
+  if(boss.kind==='archer'){ archerAct(); return; }   // 🏹 v2.1: the Archer moves, telegraphs and shoots on alternating turns
   boss.cooldown--;
   if(boss.hp<=0) return;
-  if(boss.cooldown===1){ telegraphBoss(); return; }   // turno di avvertimento
+  if(boss.cooldown===1){ telegraphBoss(); return; }   // warning turn
   if(boss.cooldown<=0){ if(!executeBossAttack()) boss.cooldown=2; }
 }
 function telegraphBoss(){
-  // evidenzia in rosso pulsante 3-4 caselle davanti al Colosso (dipende dalla marcia: su o giù)
+  // highlights 3-4 squares in pulsing red in front of the Colossus (depends on its march: up or down)
   const dir=boss.dir||1;
-  const row = dir>0 ? boss.r+2 : boss.r-1;      // davanti alla base della marcia
+  const row = dir>0 ? boss.r+2 : boss.r-1;      // in front of the marching base
   const cols=[];
   for(let c=boss.c-1;c<=boss.c+2;c++){
     if(!inB(row,c)) continue;
@@ -904,79 +983,79 @@ function telegraphBoss(){
     cols.push(c);
   }
   let cands=cols.map(c=>[row,c]);
-  // occasionalmente anche una diagonale più profonda davanti a sé
+  // occasionally also one deeper diagonal square in front of itself
   const deep=row+dir;
   if(inB(deep,boss.c)&&!bossCells().some(([r2,c2])=>r2===deep&&c2===boss.c)) cands.push([deep,boss.c]);
-  // mescola e tieni 3-4 caselle
+  // shuffle and keep 3-4 squares
   for(let i=cands.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [cands[i],cands[j]]=[cands[j],cands[i]]; }
   const k=Math.min(cands.length, 3+(Math.random()<0.5?1:0));
   boss.nextAttack=cands.slice(0,k);
   chatSys(T('colossusTele'));
 }
 function executeBossAttack(){
-  // 1) Marcia alternata: avanza nella direzione corrente; toccata la fine della scacchiera
-  //    (in basso o in alto) si volta e marcia nel senso opposto — su e giù, su e giù…
+  // 1) Alternating march: advances in the current direction; upon reaching the end of the
+  //    board (bottom or top) it turns around and marches the other way — up and down, up and down…
   const dir=boss.dir||1;
   let nr=boss.r+dir;
-  if(nr<0||nr>N-2){ boss.dir=-dir; nr=boss.r+boss.dir; }   // bordo: inverti la marcia
+  if(nr<0||nr>N-2){ boss.dir=-dir; nr=boss.r+boss.dir; }   // edge: reverse the march
   if(nr>=0&&nr<=N-2&&nr!==boss.r){
     const cells=[];
     for(let dr=0;dr<2;dr++)for(let dc=0;dc<2;dc++) cells.push([nr+dr,boss.c+dc]);
-    if(cells.every(([r,c])=>inB(r,c)&&!board[r][c])) boss.r=nr;   // bloccato da una pedina: resta fermo
+    if(cells.every(([r,c])=>inB(r,c)&&!board[r][c])) boss.r=nr;   // blocked by a piece: stays put
   }
-  // 2) 🪤 se calpesta una trappola per orsi del Cacciatore: turno perso + 1 danno
+  // 2) 🪤 if it steps on a Hunter's bear trap: turn lost + 1 damage
   for(const [r,c] of bossCells()){
     const k=r+','+c, t=traps[k];
     if(t){
       delete traps[k];
-      boss.cooldown++;                                   // perde il turno successivo
+      boss.cooldown++;                                   // loses the next turn
       boss.nextAttack=null;
       damageBoss(1);
       chatSys(T('trapStepBoss'));
-      return true;                                     // trappola scattata: niente reset del cooldown
+      return true;                                     // trap snapped: no cooldown reset
     }
   }
-  // 3) esegue l'attacco telegrafato sulle caselle indicate
+  // 3) executes the telegraphed attack on the indicated squares
   if(boss.nextAttack&&boss.nextAttack.length){
     let hitAny=false;
     for(const [r,c] of boss.nextAttack){
       if(!inB(r,c)) continue;
-      if(bossCells().some(([br,bc])=>br===r&&bc===c)) continue; // mai su sé stesso
+      if(bossCells().some(([br,bc])=>br===r&&bc===c)) continue; // never on itself
       const p=board[r][c];
-      if(!p||pieceColor(p)!=='w') continue;             // colpisce solo i Rossi
+      if(!p||pieceColor(p)!=='w') continue;             // only hits Reds
       hitAny=true;
       const k=r+','+c;
-      if(shields.has(k)){                              // 🛡 scudo: assorbe il colpo
+      if(shields.has(k)){                              // 🛡 shield: absorbs the hit
         shields.delete(k);
         chatSys(T('shieldAbsorbBoss',{bg:T('bossGenColossus')}));
         continue;
       }
-      const vp=paladins[k];                            // ⚜️ paladino: para solo dal lato dello scudo
+      const vp=paladins[k];                            // ⚜️ paladin: parries only from the shield's side
       if(vp&&((c<boss.c&&vp==='R')||(c>boss.c&&vp==='L'))){
         delete paladins[k];
         chatSys(T('paladinParryBoss',{bg:T('bossGenColossus')}));
         continue;
       }
-      // travolto: la pedina rossa viene eliminata (come una mangiata)
+      // trampled: the red piece is eliminated (like a capture)
       const victimKing=isKing(p);
       board[r][c]=null;
       caps.b++;
-      captureLight('w');   // il Colosso colpisce i Rossi: luce rossa
+      captureLight('w');   // the Colossus hits Reds: red light
       chatSys(victimKing ? T('hitColossusKing') : T('hitColossusPiece'));
     }
     if(!hitAny) chatSys(T('missColossus'));
   }
-  boss.nextAttack=null;                                // il telegrafo si consuma
+  boss.nextAttack=null;                                // the telegraph is spent
 }
 
-/* ---------- 🏹 L'Arciere: mechaniche ---------- */
-/* Pedina 1×1 MOBILE (v2.1): il suo turno è un ciclo di tre fasi, una azione per turno:
-   1) SI RIPPOSIZIONA — fino a 2 passi verso la pedina rossa più vicina (non può restare in attesa!)
-   2) TELEGRAFA il mirino del prossimo colpo (diagonale a X oppure linea retta, gittata ARCHER_RANGE)
-   3) SPARA lungo le caselle telegrafate, poi il ciclo ricomincia da una posizione nuova. */
+/* ---------- 🏹 The Archer: mechanics ---------- */
+/* MOBILE 1×1 piece (v2.1): its turn is a three-phase cycle, one action per turn:
+   1) REPOSITIONS — up to 2 steps toward the closest red piece (it can't wait around!)
+   2) TELEGRAPHS the aim of the next shot (X-shaped diagonal or straight line, range ARCHER_RANGE)
+   3) FIRES along the telegraphed squares, then the cycle restarts from a new position. */
 const ARCHER_RANGE = 3;
 function archerMove(){
-  // pedina rossa più vicina (distanza di Chebyshev) come meta del riposizionamento
+  // closest red piece (Chebyshev distance) as the repositioning target
   let best=null, bd=1e9;
   for(let r=0;r<N;r++)for(let c=0;c<N;c++){
     if(board[r][c]&&pieceColor(board[r][c])==='w'){
@@ -985,18 +1064,21 @@ function archerMove(){
     }
   }
   const dirs=[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]].sort(()=>Math.random()-.5);
+  /* 🏹 v2.4 BUGFIX: ORTHOGONAL steps change the parity (r+c) and made the Archer
+     slide across non-walkable WHITE cells (especially on the left side).
+     Now it stays only where (r+c)%2===1 — in practice it moves only diagonally. */
   for(let step=0; step<2; step++){
     let moved=false;
-    for(const [dr,dc] of dirs){          // preferisce i passi che ACCORCIANO la distanza
+    for(const [dr,dc] of dirs){          // prefers steps that SHORTEN the distance
       const r=boss.r+dr, c=boss.c+dc;
-      if(!inB(r,c)||board[r][c]) continue;
+      if(!inB(r,c)||(r+c)%2!==1||board[r][c]) continue;
       if(best&&Math.max(Math.abs(best[0]-r),Math.abs(best[1]-c))>=bd) continue;
       boss.r=r; boss.c=c; bd=Math.max(Math.abs(best[0]-r),Math.abs(best[1]-c)); moved=true; break;
     }
-    if(!moved&&best){                    // nessun passo utile verso il bersaglio: prova un passo libero qualunque
+    if(!moved&&best){                    // no useful step toward the target: try any free step instead
       for(const [dr,dc] of dirs){
         const r=boss.r+dr, c=boss.c+dc;
-        if(inB(r,c)&&!board[r][c]){ boss.r=r; boss.c=c; moved=true; break; }
+        if(inB(r,c)&&(r+c)%2===1&&!board[r][c]){ boss.r=r; boss.c=c; moved=true; break; }
       }
     }
     if(!moved) break;
@@ -1008,7 +1090,7 @@ function archerTelegraph(){
   for(const [dr,dc] of dirs){
     for(let i=1;i<=ARCHER_RANGE;i++){
       const r=boss.r+dr*i, c=boss.c+dc*i;
-      if(!inB(r,c)) break;               // il raggio si arresta al bordo
+      if(!inB(r,c)) break;               // the ray stops at the edge
       cells.push([r,c]);
     }
   }
@@ -1016,25 +1098,25 @@ function archerTelegraph(){
   chatSys(boss.pattern==='diag' ? T('archerTeleDiag') : T('archerTeleLine'));
 }
 function archerAct(){
-  const ph = boss.phase || 'move';       // v2.1: una azione per turno (sposta → telegrafa → spara)
+  const ph = boss.phase || 'move';       // v2.1: one action per turn (move → telegraph → fire)
   if(ph==='move'){ archerMove(); chatSys(T('archerMoved')); boss.phase='tele'; return; }
   if(ph==='tele'){ archerTelegraph(); boss.phase='fire'; return; }
-  /* fase 'fire': salva lungo le caselle telegrafate nel turno precedente */
+  /* 'fire' phase: fires along the squares telegraphed in the previous turn */
   const cells=boss.nextAttack||[];
   boss.nextAttack=null;
   let hitAny=false;
   for(const [r,c] of cells){
     if(!inB(r,c)) continue;
     const p=board[r][c];
-    if(!p||pieceColor(p)!=='w') continue;             // le frecce colpiscono solo i Rossi
+    if(!p||pieceColor(p)!=='w') continue;             // arrows only hit Reds
     hitAny=true;
     const k=r+','+c;
-    if(shields.has(k)){                              // 🛡 scudo: assorbe la freccia
+    if(shields.has(k)){                              // 🛡 shield: absorbs the arrow
       shields.delete(k);
       chatSys(T('shieldAbsorbBoss',{bg:T('bossGenArcher')}));
       continue;
     }
-    const vp=paladins[k];                            // ⚜️ il paladino para solo dal lato dello scudo
+    const vp=paladins[k];                            // ⚜️ the paladin parries only from the shield's side
     if(vp&&((c<boss.c&&vp==='R')||(c>boss.c&&vp==='L'))){
       delete paladins[k];
       chatSys(T('paladinParryBoss',{bg:T('bossGenArcher')}));
@@ -1043,21 +1125,21 @@ function archerAct(){
     const victimKing=isKing(p);
     board[r][c]=null;
     caps.b++;
-    captureLight('w');   // le frecce colpiscono i Rossi: luce rossa
+    captureLight('w');   // arrows hit Reds: red light
     chatSys(victimKing ? T('hitArcherKing') : T('hitArcherPiece'));
   }
   if(!hitAny) chatSys(T('missArcher'));
-  /* v2.1: pattern IMPREVEDICIBILE — estrazione a sorte fra i due, anche lo stesso due volte di fila */
+  /* v2.1: UNPREDICTABLE pattern — random draw between the two, even the same one twice in a row */
   boss.pattern = Math.random()<0.5 ? 'diag' : 'straight';
   boss.phase='move';
 }
 
-/* --- riquadri verdi: comparsa ed effetti --- */
+/* --- green tiles: spawning and effects --- */
 function chatSys(text){
   const log=document.getElementById('chatLog');
   if(!log) return;
   const d=document.createElement('div');
-  d.className='chatMsg sys';   // 💬 v2.3: i messaggi di sistema restano centrati e discreti
+  d.className='chatMsg sys';   // 💬 v2.3: system messages stay centered and discreet
   d.textContent=text;
   log.appendChild(d);
   while(log.children.length>60) log.removeChild(log.firstChild);
@@ -1222,6 +1304,12 @@ function frozenOf(col){
 }
 
 function endTurn(){
+  /* 🚧 v2.4: mezze-turni senza catture → la barriera si stringe anello dopo anello */
+  if(!gameOver){
+    stallTurns++;
+    let want=0; for(const t of BARRIER_STEPS) if(stallTurns>=t) want++;
+    if(want>barrier){ barrier=Math.min(want,BARRIER_STEPS.length); chatSys(T('barrierWarn',{n:barrier})); }
+  }
   const mover=turn;
   turn = turn==='w'?'b':'w';
   // 🔻 decglia i contatori delle pedine bloccate del lato che ha appena mosso
@@ -1244,6 +1332,8 @@ function endTurn(){
       startTurnTimer();                        // ⏳ v2.2
       return;
     }
+    /* 🏆 v2.4: chi non può più muovere ha perso → vince l'altro, coi fuochi d'artificio */
+    finaleSpec={winner:(turn==='w')?'b':'w', kind:'win'};
     gameOver=true; render(); updateStatus('end'); return;
   }
   maybeSpawnGreen();
@@ -1258,19 +1348,20 @@ function bossEndTurn(){
   if(gameOver){ render(); updateStatus('end'); return; }
   bossHitThisTurn=false;                 // nuovi colpi disponibili per il turno successivo
   const {moves,caps:c}=allMoves('w');
+  /* 🏆 v2.4: KO in modalità boss — onda blu del nemico + banner 💀 */
   if(moves.length===0&&c.length===0){
-    winText=T('loseSwept',{b:bname}); gameOver=true;
+    winText=T('loseSwept',{b:bname}); finaleSpec={winner:'b',kind:'ko'}; gameOver=true;
     render(); updateStatus('end'); return;
   }
   if(BASEHP-caps.b+hpBonus.w<=0){
-    winText=T('loseHP',{b:bname}); gameOver=true;
+    winText=T('loseHP',{b:bname}); finaleSpec={winner:'b',kind:'ko'}; gameOver=true;
     render(); updateStatus('end'); return;
   }
   bossAct();
   if(gameOver){ render(); updateStatus('end'); return; }
   const m2=allMoves('w');
   if(m2.moves.length===0&&m2.caps.length===0){
-    winText=T('loseNoMoves',{b:bname}); gameOver=true;
+    winText=T('loseNoMoves',{b:bname}); finaleSpec={winner:'b',kind:'ko'}; gameOver=true;
     render(); updateStatus('end'); return;
   }
   maybeSpawnGreen();
@@ -1320,12 +1411,21 @@ function minimax(depth, col, alpha, beta, maximizing){
   }
 }
 
+/* 🎚️ v2.4: difficoltà IA — facile = mossa a caso, medio = uno sguardo in avanti,
+   difficile = l'attuale(alpha-beta 3-ply) che vi ha già fatto male. Persistita in bf-aidiff. */
+function aiLevel(){
+  try{ const s=localStorage.getItem('bf-aidiff'); if(s) return s; }catch(e){}
+  const el=document.getElementById('aiDiff');
+  return el?el.value:'medio';
+}
 function pickBestMove(list){
+  if(aiLevel()==='facile') return list[Math.floor(Math.random()*list.length)];
+  const depth = aiLevel()==='difficile' ? 3 : 1;
   let best=null, bestV = turn==='b' ? -Infinity : Infinity;
   for(const mv of list){
     const save=JSON.stringify(board);
     applyPiece(mv); if(mv.cr!==undefined)board[mv.cr][mv.cc]=null;
-    const v=minimax(3, turn==='b'?'w':'b', -Infinity, Infinity, turn!=='b');
+    const v=minimax(depth, turn==='b'?'w':'b', -Infinity, Infinity, turn!=='b');
     board=JSON.parse(save);
     if(turn==='b'&&v>bestV){bestV=v;best=mv;}
     if(turn==='w'&&v<bestV){bestV=v;best=mv;}
@@ -1414,6 +1514,8 @@ function undo(){
   bossHitThisTurn=!!s.bossHit;
   prevBossHp = boss ? boss.hp : BASEHP;
   winText=null;
+  finaleSpec=null; finaleDone=false;   // 🏆 v2.4: annullando la mossa decisiva, l'onda si spegne e non riattacca
+  document.getElementById('finale').className='';
   selected=null; legalMoves=[];
   gameOver=false;
   // rimuove dalla chat i messaggi delle mangiate annullate
@@ -1438,6 +1540,7 @@ function render(){
   for(let r=0;r<N;r++)for(let c=0;c<N;c++){
     const sq=document.createElement('div');
     sq.className='sq '+((r+c)%2===1?'dark':'light');
+    if(barrierBlocked(r,c)) sq.classList.add('fenced');   // 🚧 v2.4: anello fuori gioco — cupo e sbarrato
     if(selected&&selected.r===r&&selected.c===c) sq.classList.add('sel');
     if(lastMove&&((lastMove.from[0]===r&&lastMove.from[1]===c)||(lastMove.to[0]===r&&lastMove.to[1]===c))) sq.classList.add('last');
     const mv=selMoves.find(m=>m.r===r&&m.c===c);
@@ -1636,6 +1739,8 @@ function shakeBox(id){
 function updateStatus(mode){
   if(gameOver||mode==='end'){
     hideTurnTimer();   // ⏳🛑 v2.3: alla vittoria/sconfitta il countdown muore e scompare (pill + Stop)
+    /* 🏆 v2.4: onda di luce nel colore del vincitore + banner centrale (una sola volta per partita) */
+    if(finaleSpec){ playFinale(finaleSpec.winner, finaleSpec.kind); }
     statusDot.style.background='var(--gold)';
     if(winText){ statusText.textContent=winText; return; }
     const {moves,caps:cc}=allMoves(turn);
@@ -1653,6 +1758,15 @@ function updateStatus(mode){
     else t += boss.cooldown===1 ? T('colossusTeleStatus') : boss.cooldown===0 ? T('colossusStrikeStatus') : '';
   }
   statusText.textContent=t;
+}
+
+/* 🏆 v2.4: la festa finale — onda espansiva nel colore del vincitore + banner al centro */
+function playFinale(winner, kind){
+  if(finaleDone) return; finaleDone=true;
+  const ov=document.getElementById('finale');
+  document.getElementById('finaleBanner').textContent =
+    (kind==='ko') ? T('koBanner') : (winText || (winner==='w' ? T('winRed') : T('winBlack')));
+  ov.className = 'on ' + (winner==='w' ? 'ringRed' : 'ringBlue');
 }
 
 /* --- suggerimento mossa --- */
@@ -1691,6 +1805,40 @@ function hint(){
     g.style.opacity='0.12';
   }));
   setTimeout(()=>g.remove(),520);
+}
+
+/* 🎬 v2.4: animazione di SPOSTAMENTO — un ghost identico alla pedina scivola dalla casella
+   di partenza a quella d'arrivo (coordinate di griglia come absorbAnim, sicuro in vista 3D). */
+function moveAnim(fr,fc,tr,tc,col,isKing){
+  const layer=document.getElementById('fx'); if(!layer) return;
+  const cell=boardEl.clientWidth/N;
+  const gw=Math.round(cell*0.78);
+  const cx=boardEl.offsetLeft+(fc+0.5)*cell-gw/2, cy=boardEl.offsetTop+(fr+0.5)*cell-gw/2;
+  const tx=boardEl.offsetLeft+(tc+0.5)*cell-gw/2, ty=boardEl.offsetTop+(tr+0.5)*cell-gw/2;
+  const g=document.createElement('div');
+  g.className='fxpiece fxslide '+col;
+  if(isKing) g.textContent='👑';
+  g.style.width=g.style.height=gw+'px';
+  g.style.fontSize=Math.round(gw*0.5)+'px';
+  g.style.left=cx+'px'; g.style.top=cy+'px';
+  layer.appendChild(g);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    g.style.transform=`translate(${Math.round(tx-cx)}px,${Math.round(ty-cy)}px)`;
+  }));
+  setTimeout(()=>g.remove(),260);
+}
+
+/* 🔥 v2.4: piccolo popup "COMBO xN" che sale e svanisce sopra la casella della catena */
+function comboPopup(n,r,c){
+  const layer=document.getElementById('fx'); if(!layer) return;
+  const cell=boardEl.clientWidth/N;
+  const d=document.createElement('div');
+  d.className='comboPop';
+  d.textContent=T('comboPop',{n:n});
+  d.style.left=(boardEl.offsetLeft+(c+0.5)*cell)+'px';
+  d.style.top=(boardEl.offsetTop+r*cell)+'px';
+  layer.appendChild(d);
+  setTimeout(()=>d.remove(),1250);
 }
 
 /* ⏳ v2.2: timer mossa regolabile — scaduto, una mossa legale viene scelta a sorte (catture se obbligatorie) */
@@ -1780,6 +1928,11 @@ document.getElementById('trapRecallBtn').addEventListener('click',()=>{
 });
 /* ⏳ v2.2: cambiando il timer si riavvia subito per il turno in corso */
 document.getElementById('moveTimer').addEventListener('change',startTurnTimer);
+/* 🎚️ v2.4: difficoltà IA persistita */
+try{ const sv=localStorage.getItem('bf-aidiff'); if(sv) document.getElementById('aiDiff').value=sv; }catch(e){}
+document.getElementById('aiDiff').addEventListener('change',e=>{
+  try{ localStorage.setItem('bf-aidiff',e.target.value); }catch(_){}
+});
 /* ⏹ v2.3: Stop accanto alla pill — ferma il countdown del turno in corso (riparte alla prossima mossa) */
 document.getElementById('timerStop').addEventListener('click',hideTurnTimer);
 /* ✨ v2.3: toggle "Rimuovi luci sfarfallanti" — spegne flash e accensioni della scacchiera */

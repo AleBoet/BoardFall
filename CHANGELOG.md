@@ -1,5 +1,23 @@
 # 📋 Changelog — BoardFall
 
+## v2.4 - Anti-Camp & Showtime Update
+
+### 🆕 New
+
+- **🎚️ Computer difficulty** — new selector in the control panel: *Easy* (plays random legal moves), *Medium* (one-ply lookahead, the default) and *Hard* (the full 3-ply alpha-beta search that has been torturing you since forever). Your choice is remembered between sessions.
+- **🎬 Move animation** — pieces now glide from their start square to their landing square with a smooth slide, in the same visual family as the eat-absorb effect. Kings keep their crown 👑 while travelling.
+- **🏆 Victory/KO cinematic** — when a game ends, an expanding light wave sweeps the screen in the winner's color (red for you, blue for the other team or the boss) and a center banner announces the result: 🏆 VICTORY… or 💀 KO if the boss buried you.
+- **🔥 Combo streak popups** — chain two captures or more with the same piece and a little "COMBO x2! 🔥" popup rises above the landing square. Third victim? x3. You get the idea.
+- **🚧 Anti-camping shrinking barrier** — tired of shielded kings picnicking in the corners? After 24 half-turns without any capture the outermost ring turns off-limits (hatched, dark, unlandable); more stalling closes a second and third ring (at 40 and 56). Any capture resets the countdown. Jumping *over* the fence is still fine — it's the landing that matters.
+
+### ⚖️ Balance & Changes
+
+- **🎚️ "Medium" is the new normal** — matches against the computer keep their previous strength at Medium; Easy exists so newcomers suffer less, Hard exists so veterans remember what suffering feels like.
+
+### 🐛 Fix
+
+- **🏹 The Archer walked on white squares** — its repositioning tried orthogonal steps too, and every vertical/horizontal step flips square parity: the Archer ended up dancing on light squares it can never occupy (most visible on the left side of the board). It now only lands on walkable dark squares (`(r+c)%2===1`), which in practice means diagonal-only footwork.
+
 ## v2.3 - Trap & QoL Update
 
 ### 🆕 New
