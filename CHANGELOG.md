@@ -1,5 +1,26 @@
 # 📋 Changelog — BoardFall
 
+## v2.2 - Timer & Trappola Update
+
+> Since v2.2 the changelog is split into three sections: **New** (added features), **Balance & Changes** (modified rules or bosses) and **Fix** (resolved bugs).
+
+### 🆕 New
+
+- **⏳ Adjustable move timer** — new "Move timer" selector in the control panel (Off / 15 / 30 / 60 seconds). A countdown pill appears under the turn indicator; when it hits zero a legal move is played for you at random (captures if captures are forced). The computer never runs out of time.
+- **🕰️ Game clock** — match timer in the control panel, ticking since the start of the game and resetting with every new match.
+- **🍽️ Pieces now get *eaten*** — a captured piece no longer vanishes instantly: it shrinks and is absorbed by the capturing piece with a smooth animation.
+- **🪤 Trap recall button** — new "Recall trap" control: enter recall mode, click one of your placed traps to take it back without spending the turn. The hunter can re-set it after the recharge (see below).
+
+### ⚖️ Balance & Changes
+
+- **🎯 Hunters can trap behind themselves too** — trap placement now offers the two squares in front *plus* the square directly behind the hunter, so you can finally cover your own back.
+- **🔄 Trap recharge instead of one-shot** — a hunter no longer loses its trap forever: after setting one it recharges and is ready again in 3 of its turns (shown in the status message). The cooldown follows the piece around and survives undo.
+- **🧀 Max 3 traps per player** — no more cheese-grater boards: each player can have at most 3 traps on the board at the same time. Recall or wait to place another.
+
+### 🐛 Fix
+
+- Nothing broke this time. 🎉 (Timer, game clock and recall mode verified in play; undo correctly restores traps and cooldowns.)
+
 ## v2.1 - Archer Walking Update
 
 - **🏹 The Archer now MOVES** — no more stationary target: every turn he takes one action in a 3-phase cycle: **reposition** (up to 2 steps toward the nearest Red piece, consuming his turn), then **telegraph**, then **fire**. You can no longer orbit around him unmolested.

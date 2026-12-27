@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BoardFall v2.1 - A Dama Roguelike</title>
+<title>BoardFall v2.2 - A Dama Roguelike</title>
 <style>
   :root{ --light:#f0d9b5; --dark:#b58863; --gold:#f1c40f; }
   *{box-sizing:border-box; margin:0; padding:0;}
@@ -53,6 +53,19 @@
   #cast{position:absolute; inset:0; pointer-events:none; opacity:0; border-radius:4px; mix-blend-mode:screen;}
   #cast.red{animation:castPulse 1.3s ease-out; background:radial-gradient(ellipse at 50% 118%, #ff6b57d9, #e74c3c00 62%);}
   #cast.dark{animation:castPulse 1.3s ease-out; background:radial-gradient(ellipse at 50% -18%, #7ec3f0d9, #5dade200 62%);}
+  /* 🍽 v2.2: pedina "mangiata" — ghost che si restringe e viene assorbito dalla pedina mangiatrice */
+  #fx{position:absolute; inset:0; pointer-events:none; z-index:7;}
+  .fxpiece{
+    position:absolute; border-radius:50%; pointer-events:none;
+    transition:transform .45s cubic-bezier(.55,0,.85,.36), opacity .45s ease-in;
+    box-shadow:0 4px 10px #000a, inset 0 -4px 7px #00000055, inset 0 3px 5px #ffffff30;
+  }
+  .fxpiece.w{background:radial-gradient(circle at 35% 30%, #e57368, #c0392b 60%, #7b241c);}
+  .fxpiece.b{background:radial-gradient(circle at 35% 30%, #5d7b99, #2c3e50 60%, #17202a);}
+  /* ⏳ v2.2: pill countdown del timer mossa + cronometro partita */
+  #timerPill{background:#1d0f07; padding:4px 16px; border-radius:999px; border:1px solid #d4af3755; font-weight:700; letter-spacing:.5px;}
+  #timerPill.urgent{color:#ff8a7a; border-color:#e74c3c; animation:hintPulse .8s ease infinite;}
+  #clockVal{font-family:Consolas,monospace; font-weight:700; background:#1d0f07; border:1px solid #d4af3755; border-radius:8px; padding:6px 10px; text-align:center; letter-spacing:1px;}
   @keyframes castPulse{0%{opacity:0;}20%{opacity:.9;}100%{opacity:0;}}
   /* --- riflesso colorato delle pedine (50% del colore della luce) --- */
   .piece::before{content:''; position:absolute; inset:0; border-radius:50%; opacity:0; pointer-events:none;}
@@ -247,11 +260,12 @@
 </head>
 <body>
 <h1>♛ BOARD FALL ♛</h1>
-<div class="subtitle"><span data-i18n="tagline">A Dama Roguelike</span> <span class="version">v2.1</span></div>
+<div class="subtitle"><span data-i18n="tagline">A Dama Roguelike</span> <span class="version">v2.2</span></div>
 
 <div id="hud">
   <div class="hp blk" id="hpBlkBox"><span id="blkLabel">⚫ Neri</span><div class="pips" id="pipsB"></div></div>
   <div id="status"><span class="dot" style="background:#c0392b"></span><span id="statusText">Toccano i Rossi</span></div>
+  <div id="timerPill" hidden>⏳ —</div>
   <div class="hp red" id="hpRedBox"><span data-i18n="redTeam">🔴 Rossi</span><div class="pips" id="pipsW"></div></div>
 </div>
 
@@ -264,6 +278,7 @@
   <div id="board"></div>
   <div id="cast"></div>
   <div id="flash"></div>
+  <div id="fx"></div>
 </div></div>
 
 <div id="controls">
@@ -289,6 +304,16 @@
     <option value="1100" selected data-i18n="spdNormal">Normale 🐢</option>
     <option value="2400" data-i18n="spdSlow">Lento 🧠</option>
   </select>
+  <div class="ctlLabel" data-i18n="moveTimerLbl">⏳ Timer mossa</div>
+  <select id="moveTimer">
+    <option value="0" selected data-i18n="mtOff">Spento</option>
+    <option value="15" data-i18n="mt15">15 secondi</option>
+    <option value="30" data-i18n="mt30">30 secondi</option>
+    <option value="60" data-i18n="mt60">60 secondi</option>
+  </select>
+  <div class="ctlLabel" data-i18n="clockLbl">🕰️ Cronometro partita</div>
+  <div id="clockVal">00:00</div>
+  <button id="trapRecallBtn" data-i18n="trapRecallBtn">🪤 Recupera trappola</button>
   <button id="langBtn" title="ITA / ENG"><span class="flag">🇮🇹</span> ITA · <span class="flag">🇬🇧</span> ENG</button>
   <div class="bonusWrap">
     <button id="greenBtn" data-i18n="bonusOn">🌿 Riquadri bonus: ON</button>
@@ -296,7 +321,7 @@
       <div class="bpTitle" data-i18n="bpTitle">🌿 I riquadri bonus</div>
       <div class="bpRow" data-i18n-html="bpShield">🛡 <b>Scudo</b> — assorbe il prossimo attacco subito dalla pedina che lo calpesta, poi si spegne.</div>
       <div class="bpRow" data-i18n-html="bpLife">✨ <b>Vita / Rinascita</b> — una nuova pedina alleata entra in gioco: +1 HP (pip dorato in più nell'HUD!).</div>
-      <div class="bpRow" data-i18n-html="bpHunter">🎯 <b>Cacciatore</b> — clicca la sua pedina e usa "🪤 Posa trappola" sopra di essa: una trappola visibile che blocca il nemico 2 turni.</div>
+      <div class="bpRow" data-i18n-html="bpHunter">🎯 <b>Cacciatore</b> — clicca la sua pedina e usa "🪤 Posa trappola": una trappola visibile davanti o dietro di lui che blocca il nemico 2 turni. Ricarica in 3 turni, max 3 trappole per giocatore; con "🪤 Recupera trappola" la riprendi quando vuoi.</div>
       <div class="bpRow" data-i18n-html="bpPaladin">⚜️ <b>Paladino</b> — scudo solo da SINISTRA o DESTRA: non mangia ma fa muro. Click sulla pedina per ruotare lo scudo (consuma il turno).</div>
     </div>
   </div>
@@ -309,7 +334,9 @@ let board, turn, selected, legalMoves, mustContinueFrom, gameOver, caps, history
 /* --- riquadri verdi bonus --- */
 let greens={}, shields=new Set(), greenMode=true, hpBonus={w:0,b:0};
 /* --- cacciatore e paladino --- */
-let hunters=new Set(), hunterUsed=new Set(), traps={}, frozen=new Map(), paladins={}, trapMode=null;
+let hunters=new Set(), trapCool=new Map(), traps={}, frozen=new Map(), paladins={}, trapMode=null, retrieveMode=false;
+/* ⏳ v2.2: timer mossa a scadenza + cronometro partita */
+let turnTimerId=null, turnLeft=0, clockId=null, clockStart=Date.now();
 /* popup contestuale sopra la pedina selezionata: {r,c,kind:'trap'|'pal'} */
 let piecePop=null;
 /* --- 👹 Mini-Boss: Il Colosso --- */
@@ -343,7 +370,7 @@ const STR = {
     bpTitle:'🌿 I riquadri bonus',
     bpShield:'🛡 <b>Scudo</b> — assorbe il prossimo attacco subito dalla pedina che lo calpesta, poi si spegne.',
     bpLife:"✨ <b>Vita / Rinascita</b> — una nuova pedina alleata entra in gioco: +1 HP (pip dorato in più nell'HUD!).",
-    bpHunter:'🎯 <b>Cacciatore</b> — clicca la sua pedina e usa "🪤 Posa trappola" sopra di essa: una trappola visibile che blocca il nemico 2 turni.',
+    bpHunter:'🎯 <b>Cacciatore</b> — clicca la sua pedina e usa "🪤 Posa trappola": una trappola visibile davanti o dietro di lui che blocca il nemico 2 turni. Ricarica in 3 turni, max 3 trappole per giocatore; con "🪤 Recupera trappola" la riprendi quando vuoi.',
     bpPaladin:'⚜️ <b>Paladino</b> — scudo solo da SINISTRA o DESTRA: non mangia ma fa muro. Click sulla pedina per ruotare lo scudo (consuma il turno).',
     ilRosso:'🔴 Il Rosso', ilNero:'⚫ Il Nero', unaDama:'una dama ♛', unaPedina:'una pedina',
     chainSuffix:' …e pensa già alla prossima!',
@@ -418,10 +445,18 @@ const STR = {
     trapDuringChain:'🪤 Non puoi posare trappole durante una cattura multipla!',
     needHunter:'🪤 Seleziona prima un Cacciatore 🎯 (la pedina col mirino).',
     notHunter:'🪤 Quella pedina non è un Cacciatore.',
-    hunterUsed:'🪤 Questo Cacciatore ha già posato la sua trappola.',
-    noTrapSpace:'🪤 Il Cacciatore non ha spazio libero davanti per la trappola!',
-    trapClickHint:'🪤 Clicca una casella luminosa davanti al cacciatore per posare la trappola…',
+    hunterUsed:'🪤 Questo Cacciatore sta ricaricando la trappola: pronti fra {n} turni.',
+    noTrapSpace:'🪤 Il Cacciatore non ha spazio libero (né davanti né dietro) per la trappola!',
+    trapClickHint:'🪤 Clicca una casella luminosa — davanti o dietro il cacciatore — per posare la trappola…',
     trapPlaced:'🪤 Trappola posata! È visibile a tutti… ma scatta solo quando la calpesta il nemico.',
+    trapLimit:'🪤 Troppa mozzarella: massimo 3 trappole in gioco per giocatore. Recupera una trappola vecchia!',
+    noTrapToRecall:'🪤 Non hai trappole piazzate da recuperare.',
+    trapRecovered:'🪤 Trappola recuperata: la casella è di nuovo libera e il cacciatore è pronto a rimetterla (3 turni di ricarica).',
+    trapRecallBtn:'🪤 Recupera trappola',
+    trapRecallHint:'🪤 Modalità recupero: clicca una TUA trappola 🪤 sulla scacchiera per riprenderla…',
+    moveTimerLbl:'⏳ Timer mossa', mtOff:'Spento ⏹', mt15:'15 secondi ⚡', mt30:'30 secondi', mt60:'60 secondi',
+    timerOut:'⏳ Tempo scaduto! Mossa automatica a sorte… il cronometro non aspetta.',
+    clockLbl:'🕰️ Cronometro partita',
     palRotate:'⚜️ Il Paladino ruota lo scudo verso {s} — e consuma il turno!',
     popTrap:'🪤 Posa trappola', popLeft:'🛡️ SINISTRA', popRight:'DESTRA 🛡️'
   },
@@ -440,7 +475,7 @@ const STR = {
     bpTitle:'🌿 Bonus tiles',
     bpShield:'🛡 <b>Shield</b> — absorbs the next attack on the piece standing there, then burns out.',
     bpLife:"✨ <b>Life / Revival</b> — a new allied piece enters the game: +1 HP (extra golden pip in the HUD!).",
-    bpHunter:'🎯 <b>Hunter</b> — click its piece and use "🪤 Set trap" above it: a visible trap that blocks the enemy for 2 turns.',
+    bpHunter:'🎯 <b>Hunter</b> — click its piece and use "🪤 Set trap": a visible trap in front of or behind it that blocks the enemy for 2 turns. Recharges in 3 turns, max 3 traps per player; "🪤 Recall trap" takes one back whenever you like.',
     bpPaladin:"⚜️ <b>Paladin</b> — shield on one side only (LEFT or RIGHT): can't capture but acts as a wall. Click the piece to rotate the shield (consumes the turn).",
     ilRosso:'🔴 Red', ilNero:'⚫ Black', unaDama:'a queen ♛', unaPedina:'a piece',
     chainSuffix:" …and it's already eyeing the next one!",
@@ -515,10 +550,18 @@ const STR = {
     trapDuringChain:'🪤 You cannot set traps during a multi-capture!',
     needHunter:'🪤 Select a Hunter 🎯 first (the piece with the scope).',
     notHunter:'🪤 That piece is not a Hunter.',
-    hunterUsed:'🪤 This Hunter has already set its trap.',
-    noTrapSpace:'🪤 The Hunter has no free space in front for the trap!',
-    trapClickHint:'🪤 Click a glowing square in front of the hunter to set the trap…',
+    hunterUsed:'🪤 This Hunter is recharging its trap: ready in {n} turns.',
+    noTrapSpace:'🪤 The Hunter has no free space (in front or behind) for the trap!',
+    trapClickHint:'🪤 Click a glowing square — in front of or behind the hunter — to set the trap…',
     trapPlaced:'🪤 Trap set! Visible to everyone… but it only snaps when the enemy steps on it.',
+    trapLimit:'🪤 Too much cheese: max 3 traps per player in play. Recall an old one!',
+    noTrapToRecall:'🪤 You have no placed traps to recall.',
+    trapRecovered:'🪤 Trap recalled: the square is free again and the hunter can re-set it (3-turn recharge).',
+    trapRecallBtn:'🪤 Recall trap',
+    trapRecallHint:'🪤 Recall mode: click YOUR 🪤 trap on the board to take it back…',
+    moveTimerLbl:'⏳ Move timer', mtOff:'Off ⏹', mt15:'15 seconds ⚡', mt30:'30 seconds', mt60:'60 seconds',
+    timerOut:'⏳ Time up! Random auto-move… the clock waits for no one.',
+    clockLbl:'🕰️ Game clock',
     palRotate:'⚜️ The Paladin rotates the shield to the {s} — and consumes the turn!',
     popTrap:'🪤 Set trap', popLeft:'🛡️ LEFT', popRight:'RIGHT 🛡️'
   }
@@ -595,7 +638,7 @@ function init(){
   caps={w:0,b:0}; history=[]; lastMove=null;
   BASEHP = bossMode ? 12 : 20;   // ❤️ la vita HUD coincide ORA con le pedine realmente in gioco (bug v2.0: era fissa a 15)
   greens={}; shields=new Set(); hpBonus={w:0,b:0};
-  hunters=new Set(); hunterUsed=new Set(); traps={}; frozen=new Map(); paladins={}; trapMode=null;
+  hunters=new Set(); trapCool=new Map(); traps={}; frozen=new Map(); paladins={}; trapMode=null; retrieveMode=false;   // v2.2: hunterUsed → trapCool (cooldown per pezzo)
   bossHitThisTurn=false; prevBossHp = boss ? boss.hp : BASEHP;
   // HUD: nel Mini-Boss i Neri diventano il Colosso (pips neri dedicati)
   setBlkLabel();
@@ -610,6 +653,8 @@ function init(){
     log.appendChild(w);
   }
   render(); updateStatus(); maybeAI();
+  startTurnTimer();   // ⏳ v2.2
+  startClock();       // 🕰️ v2.2
 }
 
 function pieceColor(p){ return p==='w'||p==='W' ? 'w':'b'; }
@@ -682,20 +727,20 @@ function captureLight(captorColor){
 }
 
 function doMove(mv){
-  history.push(JSON.stringify({board,turn,caps,mustContinueFrom,selected,legalMoves,lastMove,greens,shields:[...shields],hpBonus,hunters:[...hunters],hunterUsed:[...hunterUsed],traps,frozen:[...frozen.entries()],paladins,boss:boss?{...boss,nextAttack:boss.nextAttack?[...boss.nextAttack]:null}:null,bossHit:bossHitThisTurn}));
+  history.push(JSON.stringify({board,turn,caps,mustContinueFrom,selected,legalMoves,lastMove,greens,shields:[...shields],hpBonus,hunters:[...hunters],trapCool:[...trapCool.entries()],traps,frozen:[...frozen.entries()],paladins,boss:boss?{...boss,nextAttack:boss.nextAttack?[...boss.nextAttack]:null}:null,bossHit:bossHitThisTurn}));
   lastMove={from:mv.from,to:[mv.r,mv.c]};
   // stati della pedina che si muove (scudo, froze, cacciatore, paladino) la seguono dove atterra
   const fk=mv.from[0]+','+mv.from[1], dk=mv.r+','+mv.c;
   const hadShield=shields.delete(fk);
   const fzTurns=frozen.get(fk); frozen.delete(fk);
   const wasHunter=hunters.delete(fk);
-  const usedTrap=hunterUsed.delete(fk);
+  const cd=trapCool.get(fk); trapCool.delete(fk);      // v2.2: il cooldown trappola segue la pedina
   const palSide=paladins[fk]; delete paladins[fk];
   applyPiece(mv);
   if(hadShield) shields.add(dk);
   if(fzTurns!==undefined) frozen.set(dk,fzTurns);
   if(wasHunter) hunters.add(dk);
-  if(usedTrap) hunterUsed.add(dk);
+  if(cd!==undefined) trapCool.set(dk,cd);
   if(palSide) paladins[dk]=palSide;
   let absorbed=false;
   if(mv.cr!==undefined && shields.has(mv.cr+','+mv.cc)){
@@ -707,6 +752,8 @@ function doMove(mv){
   if(mv.cr===undefined) clearCaptureLights();   // 🔴 v2.1: mossa semplice → spegne la luce rossa/azzurra residua di un turno prima (bug: pedina nera che si muoveva "accendeva" il rosso)
   if(mv.cr!==undefined && !absorbed){
     const victimKing = isKing(board[mv.cr][mv.cc]); // info prima della rimozione
+    /* 🍽 v2.2: la pedina mangiata non sparisce — ghost che si restringe e viene assorbito */
+    absorbAnim(mv.cr,mv.cc, mv.r,mv.c, pieceColor(board[mv.cr][mv.cc]));
     board[mv.cr][mv.cc]=null;
     const captor=pieceColor(board[mv.r][mv.c]);
     caps[captor]++;
@@ -1039,6 +1086,12 @@ function trapCheck(r,c){
   frozen.set(k,3); // 3 tacche: la prima si consuma alla fine del turno stesso → 2 turni bloccati
   chatSys(T('trapGot',{c:pieceColor(board[r][c])==='w'?T('colW'):T('colB')}));
 }
+/* 🪤 v2.2: trappola in cooldown? mostra quanti turni mancano (poi si ricarica da sola) */
+function hunterUsedCheck(k){
+  const cd=trapCool.get(k);
+  if(cd){ chatSys(T('hunterUsed',{n:cd.t})); render(); return true; }
+  return false;
+}
 function startTrapMode(){
   if(gameOver) return;
   piecePop=null;
@@ -1048,9 +1101,13 @@ function startTrapMode(){
   if(!selected){ chatSys(T('needHunter')); render(); return; }
   const k=selected.r+','+selected.c;
   if(!hunters.has(k)){ chatSys(T('notHunter')); render(); return; }
-  if(hunterUsed.has(k)){ chatSys(T('hunterUsed')); render(); return; }
+  if(hunterUsedCheck(k)){ return; }
+  /* 🪤 v2.2: massimo 3 trappole in gioco per giocatore — la scacchiera non è un formaggio */
+  const mine=Object.values(traps).filter(t=>t.owner===turn).length;
+  if(mine>=3){ chatSys(T('trapLimit')); render(); return; }
+  /* 🪤 v2.2: le due celle IN FAVORE + quella DIETRO il cacciatore */
   const dir=ownDir(turn);
-  const squares=[[selected.r+dir,selected.c-1],[selected.r+dir,selected.c+1]]
+  const squares=[[selected.r+dir,selected.c-1],[selected.r+dir,selected.c+1],[selected.r-dir,selected.c]]
     .filter(([r,c])=>inB(r,c)&&!board[r][c]&&!greens[r+','+c]&&!(boss&&bossCells().some(([br,bc])=>br===r&&bc===c)));
   if(!squares.length){ chatSys(T('noTrapSpace')); render(); return; }
   trapMode={from:selected, squares};
@@ -1059,7 +1116,7 @@ function startTrapMode(){
 }
 function placeTrapOn(r,c){
   traps[r+','+c]={owner:turn};
-  hunterUsed.add(selected.r+','+selected.c);
+  trapCool.set(selected.r+','+selected.c,{t:3,s:turn});   // 🪤 v2.2: ricarica in 3 turni del posatore
   trapMode=null; piecePop=null;
   chatSys(T('trapPlaced'));
   render();
@@ -1085,11 +1142,16 @@ function endTurn(){
       if(t<=1) frozen.delete(k); else frozen.set(k,t-1);
     }
   }
+  // 🪤 v2.2: il cooldown delle trappole scatta a ogni turno del posatore (3 turni → pronta)
+  for(const [k,v] of [...trapCool]){
+    if(v.s===mover){ v.t--; if(v.t<=0) trapCool.delete(k); }
+  }
   if(isBoss()){ bossEndTurn(); return; }   // 👹 nel Mini-Boss il Colosso agisce dopo la mossa rossa
   const {moves,caps:c} = allMoves(turn);
   if(moves.length===0&&c.length===0){ gameOver=true; render(); updateStatus('end'); return; }
   maybeSpawnGreen();
   render(); updateStatus(); maybeAI();
+  startTurnTimer();                        // ⏳ v2.2
 }
 
 /* 👹 fine turno nel Mini-Boss: i Rossi muovono sempre, il Colosso risponde */
@@ -1116,6 +1178,7 @@ function bossEndTurn(){
   }
   maybeSpawnGreen();
   render(); updateStatus();
+  startTurnTimer();                        // ⏳ v2.2
 }
 
 function aiSide(){
@@ -1206,6 +1269,13 @@ function onClick(r,c){
     if(hit){ placeTrapOn(r,c); return; }
     trapMode=null; // clic altrove: annulla la posa
   }
+  /* 🪤 v2.2: modalità recupero — clicca una TRAPPOLA tua per riprenderla (non consuma il turno) */
+  if(retrieveMode){
+    const t=traps[r+','+c];
+    if(t&&t.owner===turn){ delete traps[r+','+c]; retrieveMode=false; chatSys(T('trapRecovered')); render(); return; }
+    chatSys(T('trapRecallHint')); // clic su una casella non tua: resta in modalità e riprova
+    render(); return;
+  }
   if(mustContinueFrom){
     const mv=legalMoves.find(m=>m.r===r&&m.c===c);
     if(mv) doMove(mv);
@@ -1225,7 +1295,7 @@ function onClick(r,c){
     legalMoves=[...moves,...caps].map(m=>({...m,from:[r,c]}));
     // 🎯⚜️ popup sopra la pedina: trappola per il Cacciatore, rotazione scudo per il Paladino
     const pk=r+','+c;
-    if(hunters.has(pk)&&!hunterUsed.has(pk)) piecePop={r,c,kind:'trap'};
+    if(hunters.has(pk)&&!trapCool.has(pk)) piecePop={r,c,kind:'trap'};   // 🪤 v2.2: popup solo se la trappola è caricata
     else if(paladins[pk]) piecePop={r,c,kind:'pal'};
     else piecePop=null;
   } else { selected=null; legalMoves=[]; piecePop=null; }
@@ -1241,7 +1311,7 @@ function undo(){
   }while(side && s.turn===side); // in modalità AI torna al tuo turno (salta gli stati del computer)
   board=s.board; turn=s.turn; caps=s.caps; mustContinueFrom=null; lastMove=s.lastMove||null;
   greens=s.greens||{}; shields=new Set(s.shields||[]); hpBonus=s.hpBonus||{w:0,b:0};
-  hunters=new Set(s.hunters||[]); hunterUsed=new Set(s.hunterUsed||[]); traps=s.traps||{}; frozen=new Map(s.frozen||[]); paladins=s.paladins||{}; trapMode=null;
+  hunters=new Set(s.hunters||[]); trapCool=new Map(s.trapCool||[]); traps=s.traps||{}; frozen=new Map(s.frozen||[]); paladins=s.paladins||{}; trapMode=null; retrieveMode=false;   // v2.2: trapCool (cooldown) ripristinato
   // 👹 il Colosso torna com'era: posizione, HP, telegrafo e colpi del turno
   boss = s.boss ? {...s.boss, dir:s.boss.dir||1, nextAttack:s.boss.nextAttack?[...s.boss.nextAttack]:null} : null;
   bossHitThisTurn=!!s.bossHit;
@@ -1253,6 +1323,7 @@ function undo(){
   const total=caps.w+caps.b;
   document.querySelectorAll('.chatMsg[data-n]').forEach(m=>{ if(+m.dataset.n>total) m.remove(); });
   render(); updateStatus(); maybeAI();
+  startTurnTimer();   // ⏳ v2.2: l'annullamento riavvia il countdown del turno ripristinato
 }
 
 /* ---------- render ---------- */
@@ -1288,6 +1359,8 @@ function render(){
     // 🪤 trappole dei Cacciatori: visibili a tutti (scattano solo sulle pedine nemiche)
     if(traps[r+','+c]){
       sq.classList.add('trapped');
+      /* 🪤 v2.2: in modalità recupero le TUE trappole lampeggiano come bersagli */
+      if(retrieveMode && traps[r+','+c].owner===turn) sq.classList.add('trap-target');
       const tb=document.createElement('span');
       tb.className='gbadge tbadge';
       tb.textContent='🪤';
@@ -1345,7 +1418,7 @@ function render(){
   // 🎯⚜️ popup contestuale sopra la pedina selezionata (il validare lo stato a ogni render lo nasconde da solo)
   if(piecePop){
     const pk=piecePop.r+','+piecePop.c;
-    const valid=piecePop.kind==='trap' ? (hunters.has(pk)&&!hunterUsed.has(pk)) : !!paladins[pk];
+    const valid=piecePop.kind==='trap' ? (hunters.has(pk)&&!trapCool.has(pk)) : !!paladins[pk];
     if(!valid||!board[piecePop.r][piecePop.c]) piecePop=null;
     else{
       const pop=document.createElement('div');
@@ -1497,6 +1570,78 @@ function hint(){
   setTimeout(()=>{ [...boardEl.children].forEach(s=>s.classList.remove('hint')); updateStatus(); },1500);
 }
 
+/* 🍽 v2.2: ghost della pedina mangiata — parte dalla cella colpita e viene "assorbito" da chi mangia.
+   Vive in #fx (fuori da #board, che il render svuota) e usa coordinate di griglia, non getBoundingClientRect:
+   la vista 3D ruota il frame e le misure proiettate sarebbero storte. */function absorbAnim(vr,vc,tr,tc,col){
+  const layer=document.getElementById('fx'); if(!layer) return;
+  const cell=boardEl.clientWidth/N;
+  const gw=Math.round(cell*0.78);
+  const cx=boardEl.offsetLeft+(vc+0.5)*cell-gw/2, cy=boardEl.offsetTop+(vr+0.5)*cell-gw/2;
+  const tx=boardEl.offsetLeft+(tc+0.5)*cell-gw/2, ty=boardEl.offsetTop+(tr+0.5)*cell-gw/2;
+  const g=document.createElement('div');
+  g.className='fxpiece '+col;
+  g.style.width=g.style.height=gw+'px';
+  g.style.left=cx+'px'; g.style.top=cy+'px';
+  layer.appendChild(g);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{     // doppio frame: la transizione parte dalla posizione iniziale
+    g.style.transform=`translate(${Math.round(tx-cx)}px,${Math.round(ty-cy)}px) scale(.06)`;
+    g.style.opacity='0.12';
+  }));
+  setTimeout(()=>g.remove(),520);
+}
+
+/* ⏳ v2.2: timer mossa regolabile — scaduto, una mossa legale viene scelta a sorte (catture se obbligatorie) */
+function startTurnTimer(){
+  clearInterval(turnTimerId); turnTimerId=null;
+  const pill=document.getElementById('timerPill');
+  const sec=parseInt(document.getElementById('moveTimer').value)||0;
+  if(!sec||gameOver){ pill.hidden=true; return; }
+  const side=aiSide();
+  if(side&&turn===side){ pill.hidden=true; return; }        // al computer non arriva la fretta
+  turnLeft=sec; updateTurnPill();
+  turnTimerId=setInterval(()=>{
+    turnLeft--;
+    if(turnLeft<=0){ clearInterval(turnTimerId); turnTimerId=null; autoMove(); return; }
+    updateTurnPill();
+  },1000);
+}
+function updateTurnPill(){
+  const pill=document.getElementById('timerPill');
+  pill.hidden=false;
+  pill.textContent='⏳ '+turnLeft+'s';
+  pill.classList.toggle('urgent',turnLeft<=5);
+}
+function autoMove(){
+  if(gameOver) return;
+  const side=aiSide(); if(side&&turn===side) return;
+  retrieveMode=false; trapMode=null; piecePop=null; selected=null; legalMoves=[];
+  let mv=null;
+  if(mustContinueFrom){                                      // catena in corso: solo le continuazioni obbligatorie
+    const list=legalMoves.length?legalMoves:(()=>{ const {caps}=allMoves(turn); return caps; })();
+    if(list.length) mv=list[Math.floor(Math.random()*list.length)];
+  } else {
+    const {moves,caps}=allMoves(turn);
+    const list=caps.length?caps:moves;                       // cattura obbligatoria? allora a sorte tra le catture
+    if(list.length) mv=list[Math.floor(Math.random()*list.length)];
+  }
+  if(!mv){ startTurnTimer(); return; }                       // non dovrebbe accadere (updateStatus blocca senza mosse)
+  chatSys(T('timerOut'));
+  doMove(mv);
+}
+
+/* 🕰️ v2.2: cronometro della partita, riparte a ogni nuova partita */
+function startClock(){
+  clearInterval(clockId); clockStart=Date.now(); updateClock();
+  clockId=setInterval(updateClock,1000);
+}
+function updateClock(){
+  const el=document.getElementById('clockVal'); if(!el) return;
+  let s=Math.floor((Date.now()-clockStart)/1000);
+  const h=Math.floor(s/3600); s%=3600;
+  const m=Math.floor(s/60); s%=60;
+  el.textContent=(h?String(h).padStart(2,'0')+':':'')+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+}
+
 document.getElementById('newGame').addEventListener('click',init);
 document.getElementById('undo').addEventListener('click',undo);
 document.getElementById('hintBtn').addEventListener('click',hint);
@@ -1506,13 +1651,27 @@ document.getElementById('tdBtn').addEventListener('click',()=>{
 });
 document.getElementById('greenBtn').addEventListener('click',()=>{
   greenMode=!greenMode;
-  if(!greenMode){ greens={}; shields=new Set(); traps={}; frozen=new Map(); hunters=new Set(); hunterUsed=new Set(); paladins={}; trapMode=null; }
+  if(!greenMode){ greens={}; shields=new Set(); traps={}; frozen=new Map(); hunters=new Set(); trapCool=new Map(); paladins={}; trapMode=null; retrieveMode=false; }
   document.getElementById('greenBtn').textContent = greenMode?T('bonusOn'):T('bonusOff');
   render(); updateStatus();
 });
 document.getElementById('playerMode').addEventListener('change',init);
 document.getElementById('bossModeSel').addEventListener('change',init);
 /* 🌍 cambio lingua ITA / ENG */
+/* 🪤 v2.2: modalità recupero trappola — clicca il pulsante, poi una tua trappola sulla scacchiera */
+document.getElementById('trapRecallBtn').addEventListener('click',()=>{
+  if(gameOver) return;
+  const side=aiSide(); if(side&&turn===side&&!mustContinueFrom) return;
+  retrieveMode=!retrieveMode; trapMode=null; selected=null; legalMoves=[]; piecePop=null;
+  if(retrieveMode){
+    const mine=Object.entries(traps).filter(([,t])=>t.owner===turn);
+    if(!mine.length){ chatSys(T('noTrapToRecall')); retrieveMode=false; }
+    else chatSys(T('trapRecallHint'));
+  }
+  render();
+});
+/* ⏳ v2.2: cambiando il timer si riavvia subito per il turno in corso */
+document.getElementById('moveTimer').addEventListener('change',startTurnTimer);
 document.getElementById('langBtn').addEventListener('click',()=>{
   LANG = LANG==='it' ? 'en' : 'it';
   try{ localStorage.setItem('bf-lang',LANG); }catch(e){}
