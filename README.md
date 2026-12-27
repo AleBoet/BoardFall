@@ -1,6 +1,6 @@
 # 👑 BoardFall — A Dama Roguelike
 
-**Current version: v2.2** — see [CHANGELOG.md](CHANGELOG.md) for the full release history.
+**Current version: v2.3** — see [CHANGELOG.md](CHANGELOG.md) for the full release history.
 
 A complete **draughts/checkers** game with a roguelike twist, all in a single HTML file — no dependencies, no build step, no internet needed. Just open it and play.
 

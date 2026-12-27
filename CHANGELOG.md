@@ -1,5 +1,25 @@
 # 📋 Changelog — BoardFall
 
+## v2.3 - Trap & QoL Update
+
+### 🆕 New
+
+- **⏹ Timer Stop button** — the move-timer countdown pill now sits right next to the turn indicator (instead of below it, keeping the board from growing taller) and comes with its own ⏹ Stop button: hit it to pause this turn's countdown; it restarts automatically on the next move.
+- **✨ "Capture lights: ON/OFF" toggle** — new control that removes capture flashes and board glows for players sensitive to flicker (saved between sessions). Same game, fewer fireworks.
+- **🪪 Compact player chip** — next to "Players", a small chip shows at a glance who controls what: `🧑🔴 vs 🤖⚫`, `🧑⚫ vs 🤖🔴`, `🧑🔴 vs 👹` and so on.
+- **💬 Chat-style chronicle** — capture messages are now speech bubbles: the computer's shots appear on the left, the human's on the right (in PvP Red sits right, Black left), with a slide-in animation. System messages stay centered and discreet.
+
+### ⚖️ Balance & Changes
+
+- **🌿 Bonus squares legend is permanent** — the "Bonus squares" toggle button is gone: bonus tiles are always active, and their power-up legend (Shield / Life / Hunter / Paladin) now lives permanently in the control panel instead of hiding behind a hover.
+- **💛 HP tooltips** — hovering over either HP box in the HUD shows exact current/max HP (boss included).
+
+### 🐛 Fix
+
+- **🪤 Traps could only be set on impossible squares** — the "behind the hunter" slot always landed on a *light* square that can never be stepped on, making trap placement feel broken and axis-inverted. Placement now offers the four diagonals around the hunter (`↖ ↗ ↙ ↘`), which are always walkable dark squares.
+- **🛡 Shield absorbs shouldn't end your combo** — when a shield absorbed a capture mid-chain, the turn ended immediately even if another capture was available from the landing square. The chain now continues after an absorb too (unless the attacker got frozen).
+- **🧊 Frozen ≠ Game Over** — if every piece of the side to move was merely frozen by traps, the game incorrectly declared it finished. Now the turn is simply skipped (the ice melts one notch per skipped turn) and play resumes.
+
 ## v2.2 - Timer & Trappola Update
 
 > Since v2.2 the changelog is split into three sections: **New** (added features), **Balance & Changes** (modified rules or bosses) and **Fix** (resolved bugs).
